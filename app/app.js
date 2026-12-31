@@ -1,0 +1,996 @@
+import {
+  DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
+  renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX,
+} from '/src/engine.js';
+import { LOOKS, mixLook, seeded } from '/src/looks.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const SAVE_KEY = 'pixel-type-settings-2';
+const MY_KEY = 'pixel-type-my-text';   // your own words, shown on every gallery card
+let myText = localStorage.getItem(MY_KEY) || '';
+
+let state = normalize(DEFAULTS);
+try { state = normalize(JSON.parse(localStorage.getItem(SAVE_KEY)) || DEFAULTS); } catch { /* start fresh */ }
+let lastColour = isHex(state.bg) ? state.bg : '#1a1433';
+
+const canvas = $('canvas');
+let playing = true, startedAt = performance.now(), shownFrame = -1, dirty = true, scrubTo = 0;
+const stale = { gallery: true, play: true };
+const refreshers = [];   // run after any change, to keep every control in step
+
+function draw(target, pixels, W, H) {
+  if (target.width !== W || target.height !== H) { target.width = W; target.height = H; }
+  target.getContext('2d').putImageData(new ImageData(pixels, W, H), 0, 0);
+}
+
+function change(fn, { replay = false } = {}) {
+  fn();
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  dirty = true;
+  for (const r of refreshers) r();
+  if (replay) restart();
+  stale.gallery = stale.play = true;
+}
+
+function restart() { startedAt = performance.now(); playing = true; setPlayIcon(); }
+function setPlayIcon() {
+  $('play').firstElementChild.className = playing ? 'ph ph-pause' : 'ph ph-play';
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+
+// ---------- control builders ----------
+
+function segmented(box, options, get, set) {
+  box.replaceChildren(...options.map(([value, label, icon]) => {
+    const b = el('button', { type: 'button' });
+    if (icon) { b.append(el('i', { className: `ph ${icon}` })); b.setAttribute('aria-label', label); b.title = label; } else b.textContent = label;
+    b.onclick = () => set(value);
+    b.value = value;
+    return b;
+  }));
+  refreshers.push(() => { for (const b of box.children) b.setAttribute('aria-pressed', String(String(get()) === b.value)); });
+}
+
+// options() returns [{ id, name }] with { head: 'Label' } rows between groups.
+function dropdown(box, options, get, set) {
+  const label = el('span');
+  const btn = el('button', { type: 'button', className: 'dd-btn' }, label, el('i', { className: 'ph ph-caret-down' }));
+  btn.setAttribute('aria-haspopup', 'listbox');
+  const list = el('ul', { className: 'dd-list', hidden: true });
+  list.setAttribute('role', 'listbox');
+  let rows = [], active = 0;
+
+  const build = () => {
+    rows = [];
+    list.replaceChildren(...options().map((o) => {
+      if (o.head) return el('li', { className: 'head', textContent: o.head });
+      const li = el('li', {}, o.name, el('i', { className: 'ph ph-check' }));
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(o.id === get()));
+      const idx = rows.length;
+      li.onmouseenter = () => mark(idx);
+      li.onclick = () => choose(idx);
+      rows.push({ li, id: o.id });
+      return li;
+    }));
+  };
+  const mark = (idx) => {
+    active = (idx + rows.length) % rows.length;
+    rows.forEach((r, k) => r.li.classList.toggle('active', k === active));
+    rows[active].li.scrollIntoView({ block: 'nearest' });
+  };
+  const open = () => { build(); list.hidden = false; btn.setAttribute('aria-expanded', 'true'); mark(Math.max(0, rows.findIndex((r) => r.id === get()))); };
+  const close = () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const choose = (idx) => { close(); btn.focus(); set(rows[idx].id); };
+
+  btn.onclick = () => (list.hidden ? open() : close());
+  btn.onkeydown = (e) => {
+    if (list.hidden) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+      return;
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); mark(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); mark(active - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') close();
+  };
+  document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) close(); });
+  box.replaceChildren(btn, list);
+  refreshers.push(() => { label.textContent = options().find((o) => o.id === get())?.name ?? ''; });
+}
+
+function slider(id, get, set, format) {
+  const input = $(id);
+  const out = input.parentElement.querySelector('output');
+  input.oninput = () => set(Number(input.value));
+  refreshers.push(() => { input.value = get(); out.textContent = format(get()); });
+}
+
+const sensibleScale = (fontId, pixel) => Math.max(1, Math.min(8, Math.round((30 * 6) / (FONTS[fontId].height * pixel))));
+
+// A still of some text, scaled up as far as it fits the thumbnail.
+function thumb(target, extra, W, H) {
+  const spec = { ...state, icon: '', decor: [], fx: [], sky: 'none', scenery: 'none', kicker: '', sub: '', backdrop: 'none', view: 'flat', depth: 0, dir: 'dr', width: W, height: H, pixel: 1, bg: PALETTES[state.palette].bg, ...extra };
+  const size = textSize(spec);
+  // Tall fonts that overflow even at the smallest size get a finer canvas.
+  if (size.w > W - 10 || size.h > H - 6) { W *= 2; H *= 2; spec.width = W; spec.height = H; }
+  spec.scale = Math.max(1, Math.floor(Math.min((W - 10) / size.w, (H - 6) / size.h)));
+  draw(target, renderStill(spec), W, H);
+}
+
+function cardGrid(box, list, get, set, paint, label = true) {
+  box.replaceChildren(...list.map((item) => {
+    const c = el('canvas');
+    const b = el('button', { type: 'button', className: 'card' }, c);
+    if (label) b.append(el('span', { textContent: item.name }));
+    else { b.setAttribute('aria-label', item.name); b.title = item.name; }
+    b.onclick = () => set(item.id);
+    b.refresh = () => { const v = get(); b.setAttribute('aria-pressed', String(Array.isArray(v) ? v.includes(item.id) : v === item.id)); paint(item, c); };
+    return b;
+  }));
+  refreshers.push(() => { for (const b of box.children) b.refresh(); });
+}
+
+// ---------- tabs ----------
+
+let tab = 'text';
+function showTab(name) {
+  tab = name;
+  // The Play tab swaps the preview for the playground.
+  $('canvas').hidden = name === 'play'; $('play-canvas').hidden = name !== 'play'; $('transport').hidden = name === 'play';
+  $('stage').classList.toggle('playing', name === 'play');
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
+  localStorage.setItem('pixel-type-tab', name);
+}
+for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab);
+
+// ---------- Text tab ----------
+
+refreshers.push(() => { if (document.activeElement !== $('text')) $('text').value = state.text; });
+$('text').oninput = (e) => change(() => { state.text = e.target.value; });
+for (const id of ['kicker', 'sub']) {
+  $(id).oninput = (e) => change(() => { state[id] = e.target.value; });
+  refreshers.push(() => { if (document.activeElement !== $(id)) $(id).value = state[id] || ''; });
+}
+slider('scale', () => state.scale, (v) => change(() => { state.scale = v; }), String);
+
+cardGrid($('fonts'), FONT_LIST, () => state.font, (id) => change(() => {
+  state.font = id;
+  // Keep the text a sensible size when switching between small and tall fonts.
+  state.scale = sensibleScale(id, state.pixel);
+}, { replay: true }), (font, c) => thumb(c, { text: font.sample || font.name, font: font.id, treatment: 'flat' }, 96, 38), false);
+
+const iconTiles = [{ id: '', name: 'No icon' }, ...ICON_LIST].map((icon) => {
+  const b = el('button', { type: 'button', className: 'tile', title: icon.name });
+  b.setAttribute('aria-label', icon.name);
+  if (!icon.bm) b.append(el('i', { className: 'ph ph-prohibit' }));
+  else {
+    const c = el('canvas', { width: 12, height: 12 });
+    const g = c.getContext('2d');
+    g.fillStyle = '#ececf1';
+    icon.bm.rows.forEach((r, y) => r.forEach((v, x) => { if (v) g.fillRect(x, y, 1, 1); }));
+    b.append(c);
+  }
+  b.onclick = () => change(() => { state.icon = icon.id; }, { replay: true });
+  b.value = icon.id;
+  return b;
+});
+$('icons').replaceChildren(...iconTiles);
+segmented($('icon-pos'), [['left', 'Left'], ['right', 'Right'], ['above', 'Above']], () => state.iconPos, (v) => change(() => { state.iconPos = v; }));
+refreshers.push(() => {
+  for (const b of iconTiles) b.setAttribute('aria-pressed', String(b.value === state.icon));
+  $('icon-pos-row').hidden = !state.icon;
+  $('icon-name').textContent = ICONS[state.icon]?.name ?? 'None';
+  $('font-name').textContent = FONTS[state.font].name[0] + FONTS[state.font].name.slice(1).toLowerCase();
+});
+
+// ---------- Scene tab ----------
+
+// Sky, scenery and patterns need a colour background, so picking one switches to it.
+const needColour = () => { if (!isHex(state.bg)) state.bg = lastColour; };
+const skyButtons = SKY_LIST.map((sky) => {
+  const b = el('button', { type: 'button', className: 'swatch', title: sky.name, value: sky.id });
+  b.setAttribute('aria-label', `Sky: ${sky.name}`);
+  if (sky.swatch) b.style.background = `linear-gradient(${sky.swatch.join(',')})`;
+  else b.append(el('i', { className: 'ph ph-prohibit' }));
+  b.onclick = () => change(() => { state.sky = sky.id; if (sky.id !== 'none') needColour(); });
+  return b;
+});
+$('skies').replaceChildren(...skyButtons);
+const sceneThumb = (extra, frame) => (item, c) => draw(c, renderFrame({ ...DEFAULTS, text: '', width: 96, height: 54, pixel: 1, palette: state.palette, bg: isHex(state.bg) ? state.bg : '#1a1433', sky: state.sky, ...extra(item) }, frame), 96, 54);
+cardGrid($('sceneries'), SCENERY_LIST, () => state.scenery, (id) => change(() => { state.scenery = id; if (id !== 'none') needColour(); }), sceneThumb((item) => ({ scenery: item.id }), 0), false);
+cardGrid($('fxs'), FX_LIST, () => state.fx, (id) => change(() => {
+  state.fx = state.fx.includes(id) ? state.fx.filter((x) => x !== id) : [...state.fx, id].slice(-MAX_FX);
+}), sceneThumb((item) => ({ fx: [item.id], sky: 'none', bg: '#1a1433' }), 30), false);
+refreshers.push(() => {
+  if (!Array.isArray(state.fx)) state.fx = [];
+  for (const b of skyButtons) b.setAttribute('aria-pressed', String(b.value === state.sky));
+  $('sky-name').textContent = SKIES[state.sky]?.name ?? '';
+  $('scenery-name').textContent = SCENERIES[state.scenery]?.name ?? '';
+  $('fx-count').textContent = state.fx.length ? `${state.fx.length} of ${MAX_FX}` : 'None';
+});
+dropdown($('backdrop'), () => BACKDROP_LIST, () => state.backdrop, (v) => change(() => { state.backdrop = v; if (v !== 'none') needColour(); }));
+
+// Scattered icons: click to add one to the scene, click again to take it out.
+const MAX_DECOR = 8;
+const decorTiles = [...PICTURE_LIST, ...ICON_LIST].map((icon) => {
+  const b = el('button', { type: 'button', className: 'tile', title: icon.name, value: icon.id });
+  b.setAttribute('aria-label', icon.name);
+  const n = icon.size || 12;
+  const c = el('canvas', { width: n, height: n });
+  const g = c.getContext('2d');
+  g.fillStyle = '#ececf1';
+  if (icon.bm) icon.bm.rows.forEach((r, y) => r.forEach((v, x) => { if (v) g.fillRect(x, y, 1, 1); }));
+  else icon.rows.forEach((r, y) => r.forEach((col, x) => { if (col) { g.fillStyle = `rgb(${col})`; g.fillRect(x, y, 1, 1); } }));
+  b.append(c);
+  b.onclick = () => change(() => {
+    // A coloured version of an icon ("heart@3s@ff4d6d") counts as that icon.
+    state.decor = state.decor.some((id) => id.split('@')[0] === icon.id) ? state.decor.filter((id) => id.split('@')[0] !== icon.id) : [...state.decor, icon.id].slice(0, MAX_DECOR);
+  });
+  return b;
+});
+$('decor').replaceChildren(...decorTiles);
+refreshers.push(() => {
+  if (!Array.isArray(state.decor)) state.decor = [];
+  for (const b of decorTiles) b.setAttribute('aria-pressed', String(state.decor.some((id) => id.split('@')[0] === b.value)));
+  $('decor-count').textContent = state.decor.length ? `${state.decor.length} of ${MAX_DECOR}` : 'None';
+});
+
+// ---------- Look tab ----------
+
+cardGrid($('styles'), TREATMENT_LIST, () => state.treatment, (id) => change(() => { state.treatment = id; }), (t, c) => thumb(c, { text: 'Ab', treatment: t.id }, 62, 40));
+
+const paletteChips = PALETTE_LIST.map((p) => {
+  const b = el('button', { type: 'button', className: 'chip', title: p.name, value: p.id });
+  b.setAttribute('aria-label', p.name);
+  for (const col of [p.bg, p.fill, p.fill2, p.shade]) b.append(el('i', { style: `background:${col}` }));
+  b.onclick = () => change(() => { state.palette = p.id; });
+  return b;
+});
+$('palettes').replaceChildren(...paletteChips);
+refreshers.push(() => {
+  for (const b of paletteChips) b.setAttribute('aria-pressed', String(b.value === state.palette));
+  $('palette-name').textContent = PALETTES[state.palette].name;
+  $('style-name').textContent = TREATMENTS[state.treatment].name;
+});
+
+slider('depth', () => state.depth, (v) => change(() => { state.depth = v; }), (v) => (v ? String(v) : 'Auto'));
+segmented($('dir'), [
+  ['dr', 'Down right', 'ph-arrow-down-right'], ['d', 'Down', 'ph-arrow-down'], ['dl', 'Down left', 'ph-arrow-down-left'],
+  ['ur', 'Up right', 'ph-arrow-up-right'], ['ul', 'Up left', 'ph-arrow-up-left'],
+], () => state.dir, (v) => change(() => { state.dir = v; }));
+segmented($('view'), [['flat', 'Flat'], ['iso-up', 'Isometric up'], ['iso-down', 'Isometric down']], () => state.view, (v) => change(() => { state.view = v; }));
+
+// ---------- Motion tab ----------
+
+const fits = () => FONTS[state.font].fits || { in: [], loop: [], why: '' };
+function picks(box, ids, lookup, get, set) {
+  box.replaceChildren(...ids().map((id) => {
+    const b = el('button', { type: 'button', textContent: lookup[id].name });
+    b.setAttribute('aria-pressed', String(get() === id));
+    b.onclick = () => set(id);
+    return b;
+  }));
+}
+// Suggested animations first, under the font's name, then everything.
+const grouped = (list, key) => () => {
+  const top = fits()[key].filter((id) => list.some((a) => a.id === id));
+  const name = FONTS[state.font].name;
+  return [{ head: `Fits ${name[0] + name.slice(1).toLowerCase()}` }, ...top.map((id) => list.find((a) => a.id === id)), { head: 'All' }, ...list.filter((a) => !top.includes(a.id))];
+};
+const setIn = (v) => change(() => { state.anim.in = v; }, { replay: true });
+const setLoop = (v) => change(() => { state.anim.loop = v; });
+const setOut = (v) => change(() => { state.anim.out = v; });
+dropdown($('anim-in'), grouped(IN_LIST, 'in'), () => state.anim.in, setIn);
+dropdown($('anim-loop'), grouped(LOOP_LIST, 'loop'), () => state.anim.loop, setLoop);
+dropdown($('anim-out'), grouped(IN_LIST, 'in'), () => state.anim.out, setOut);
+segmented($('unit'), [['letter', 'Letter'], ['word', 'Word'], ['line', 'Line'], ['all', 'All']], () => state.unit, (v) => change(() => { state.unit = v; }, { replay: true }));
+refreshers.push(() => {
+  const name = FONTS[state.font].name;
+  $('fits-font').textContent = name[0] + name.slice(1).toLowerCase();
+  $('fits-why').textContent = fits().why;
+  picks($('fits-in'), () => fits().in, IN_ANIMS, () => state.anim.in, setIn);
+  picks($('fits-loop'), () => fits().loop, LOOP_ANIMS, () => state.anim.loop, setLoop);
+});
+
+const secs = (v) => `${v.toFixed(1)}s`;
+slider('t-in', () => state.timing.in, (v) => change(() => { state.timing.in = v; }), secs);
+slider('t-hold', () => state.timing.hold, (v) => change(() => { state.timing.hold = v; }), secs);
+slider('t-out', () => state.timing.out, (v) => change(() => { state.timing.out = v; }), secs);
+slider('step', () => state.stepRate, (v) => change(() => { state.stepRate = v; }), String);
+
+// ---------- Output tab ----------
+
+const bgMode = () => (state.bg === 'transparent' || state.bg === 'green' ? state.bg : 'colour');
+segmented($('bg-mode'), [['transparent', 'See-through'], ['colour', 'Colour'], ['green', 'Green screen']], bgMode, (v) => change(() => { state.bg = v === 'colour' ? lastColour : v; }));
+const SWATCHES = ['#000000', '#ffffff', '#1a1433', '#0b1d33', '#0f1f1a', '#26060c', '#f6ecd8', '#ffe3f1', '#e8f4ff', '#0000ff'];
+const swatchButtons = SWATCHES.map((hex) => {
+  const b = el('button', { type: 'button', className: 'swatch', title: hex, value: hex, style: `background:${hex}` });
+  b.setAttribute('aria-label', `Background ${hex}`);
+  b.onclick = () => change(() => { state.bg = lastColour = hex; });
+  return b;
+});
+$('bg-swatches').replaceChildren(...swatchButtons);
+$('bg-hex').oninput = (e) => {
+  const v = e.target.value.trim().replace(/^#?/, '#').toLowerCase();
+  e.target.classList.toggle('bad', !isHex(v));
+  if (isHex(v)) change(() => { state.bg = lastColour = v; });
+};
+refreshers.push(() => {
+  $('bg-colour').hidden = bgMode() !== 'colour';
+  for (const b of swatchButtons) b.setAttribute('aria-pressed', String(b.value === state.bg));
+  if (document.activeElement !== $('bg-hex')) { $('bg-hex').value = lastColour; $('bg-hex').classList.remove('bad'); }
+  // MP4 cannot be see-through, so say what it will come out on.
+  document.querySelector('[data-format="mov"] span').textContent = state.bg === 'transparent' ? 'MOV, see-through' : 'MOV';
+  document.querySelector('[data-format="mp4"] span').textContent = state.bg === 'transparent' ? 'MP4, on green' : 'MP4';
+  document.querySelector('[data-format="png"] span').textContent = state.bg === 'transparent' ? 'PNG frames, see-through' : 'PNG frames';
+});
+
+segmented($('pixel'), [3, 4, 5, 6, 8, 10, 12].map((n) => [n, String(n)]), () => state.pixel, (v) => change(() => { state.pixel = v; }));
+
+for (const b of document.querySelectorAll('.exports .btn')) {
+  b.onclick = async () => {
+    const status = $('status');
+    const all = document.querySelectorAll('.exports .btn');
+    all.forEach((x) => { x.disabled = true; });
+    status.className = 'status';
+    status.textContent = 'Rendering…';
+    try {
+      const res = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ spec: state, format: b.dataset.format }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      status.textContent = `Saved to ${data.file}`;
+    } catch (e) {
+      status.className = 'status error';
+      status.textContent = `Export failed: ${e.message}`;
+    }
+    all.forEach((x) => { x.disabled = false; });
+  };
+}
+
+// ---------- Presets tab ----------
+
+let presets = [];
+let allFormat = 'mov';
+const api = async (url, options) => {
+  const res = await fetch(url, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+};
+const say = (id, text, error = false) => { $(id).className = error ? 'status error' : 'status'; $(id).textContent = text; };
+
+function drawPresets() {
+  $('preset-count').textContent = presets.length ? String(presets.length) : '';
+  $('export-all-section').hidden = !presets.length;
+  if (!presets.length) { $('preset-list').replaceChildren(el('p', { className: 'empty', textContent: 'Nothing saved yet.' })); return; }
+  $('preset-list').replaceChildren(...presets.map((p) => {
+    const c = el('canvas');
+    const open = el('button', { type: 'button', className: 'card', title: `Load ${p.name}` }, c, el('span', { textContent: p.name }));
+    open.onclick = () => {
+      change(() => { state = normalize(p.spec); if (isHex(state.bg)) lastColour = state.bg; }, { replay: true });
+      $('preset-name').value = p.name;
+    };
+    // A still of the preset as saved, on its own background or its palette's.
+    const pal = PALETTES[p.spec.palette] || PALETTE_LIST[0];
+    const spec = { ...p.spec, width: 96, height: 44, pixel: 1, bg: isHex(p.spec.bg) ? p.spec.bg : pal.bg };
+    const size = textSize(spec);
+    if (size.w > 86 || size.h > 38) { spec.width = 192; spec.height = 88; }
+    spec.scale = Math.max(1, Math.floor(Math.min((spec.width - 10) / size.w, (spec.height - 6) / size.h)));
+    draw(c, renderStill(spec), spec.width, spec.height);
+
+    // Deleting takes two clicks: the bin, then "Delete".
+    const del = el('button', { type: 'button', className: 'del', title: `Delete ${p.name}` }, el('i', { className: 'ph ph-trash' }));
+    del.setAttribute('aria-label', `Delete ${p.name}`);
+    del.onclick = async () => {
+      if (!del.classList.contains('sure')) {
+        del.classList.add('sure');
+        del.textContent = 'Delete';
+        setTimeout(() => { if (del.isConnected) { del.classList.remove('sure'); del.replaceChildren(el('i', { className: 'ph ph-trash' })); } }, 3000);
+        return;
+      }
+      try { await api(`/api/presets?id=${encodeURIComponent(p.id)}`, { method: 'DELETE' }); await loadPresets(); say('preset-status', `Deleted ${p.name}.`); }
+      catch (e) { say('preset-status', `Could not delete: ${e.message}`, true); }
+    };
+    return el('div', { className: 'preset' }, open, del);
+  }));
+}
+async function loadPresets() {
+  try { presets = await api('/api/presets'); drawPresets(); stale.gallery = true; if (view === 'gallery') buildGallery(); }
+  catch (e) { say('preset-status', `Could not load presets: ${e.message}`, true); }
+}
+
+async function savePreset() {
+  const name = $('preset-name').value.trim();
+  if (!name) { say('preset-status', 'Type a name first.', true); $('preset-name').focus(); return; }
+  try {
+    const saved = await api('/api/presets', { method: 'POST', body: JSON.stringify({ name, spec: state }) });
+    const replaced = presets.some((p) => p.id === saved.id);
+    await loadPresets();
+    say('preset-status', replaced ? `Updated ${saved.name}.` : `Saved ${saved.name}.`);
+  } catch (e) { say('preset-status', `Could not save: ${e.message}`, true); }
+}
+$('preset-save').onclick = savePreset;
+$('preset-name').onkeydown = (e) => { if (e.key === 'Enter') savePreset(); };
+
+segmented($('all-format'), [['mov', 'MOV'], ['mp4', 'MP4'], ['png', 'PNG frames']], () => allFormat, (v) => { allFormat = v; for (const r of refreshers) r(); });
+$('export-all').onclick = async () => {
+  $('export-all').disabled = true;
+  say('all-status', `Rendering ${presets.length} ${presets.length === 1 ? 'clip' : 'clips'}…`);
+  try {
+    const r = await api('/api/export-all', { method: 'POST', body: JSON.stringify({ format: allFormat }) });
+    say('all-status', `Saved ${r.count} ${r.count === 1 ? 'clip' : 'clips'} to ${r.folder}`);
+  } catch (e) { say('all-status', `Export failed: ${e.message}`, true); }
+  $('export-all').disabled = false;
+};
+loadPresets();
+
+// ---------- views: gallery, editor, icons, saved ----------
+
+let view = 'gallery', galleryFor = '';
+function showView(name) {
+  if (!['gallery', 'editor', 'icons', 'saved'].includes(name)) name = 'editor';
+  view = name;
+  const shown = name === 'saved' ? 'gallery' : name;   // Saved is the gallery showing only your favourites
+  for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
+  for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
+  localStorage.setItem('pixel-type-view', name);
+  $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
+  $('mytext-bar').hidden = name === 'saved' || $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
+  if (shown === 'gallery' && (stale.gallery || galleryFor !== name)) buildGallery();
+  if (name === 'editor') { dirty = true; restart(); }
+}
+for (const b of $('views').children) b.onclick = () => showView(b.dataset.go);
+$('brand').onclick = () => showView('gallery');
+
+// ---------- playground: pixels that dodge the pointer ----------
+
+// Each mode: id, name, Phosphor icon, and what to do with the pointer.
+const PLAY_MODES = [
+  ['push', 'Push', 'ph-hand-pointing', 'Move over the pixels to push them away. Click to blast them.'],
+  ['magnet', 'Magnet', 'ph-magnet', 'Pixels are pulled towards the pointer.'],
+  ['swirl', 'Swirl', 'ph-spiral', 'Pixels spin around the pointer.'],
+  ['hole', 'Black hole', 'ph-circle-notch', 'Everything nearby is dragged in and spun.'],
+  ['jelly', 'Jelly', 'ph-drop', 'Push the pixels and they wobble back.'],
+  ['wind', 'Wind', 'ph-wind', 'Sweep the pointer to blow pixels the way it moves.'],
+  ['scatter', 'Scatter', 'ph-shuffle', 'Pixels fly off in every direction.'],
+  ['melt', 'Melt', 'ph-drop-half-bottom', 'Touched pixels drip to the floor, then climb back.'],
+  ['drop', 'Drop', 'ph-arrow-fat-line-down', 'Click and the whole thing falls and bounces.'],
+  ['explode', 'Explode', 'ph-fire', 'Click to blow everything outwards.'],
+  ['wave', 'Wave', 'ph-waves', 'Ripples spread out from the pointer.'],
+  ['stretch', 'Stretch', 'ph-arrows-out-line-horizontal', 'The pixels lean towards the pointer.'],
+  ['lens', 'Lens', 'ph-magnifying-glass-plus', 'The pointer magnifies what is under it.'],
+  ['shake', 'Shake', 'ph-vibrate', 'Pixels near the pointer rattle.'],
+  ['glitch', 'Glitch', 'ph-lightning', 'Rows near the pointer jump sideways.'],
+  ['paint', 'Paint', 'ph-paint-brush', 'Brush rainbow colour onto the pixels.'],
+  ['glow', 'Glow', 'ph-sun', 'The pointer is a light that brightens the pixels.'],
+];
+let playMode = localStorage.getItem('pixel-type-play-mode') || 'push';
+if (!PLAY_MODES.some((m) => m[0] === playMode)) playMode = 'push';
+const plays = [];
+const noise = (a, b) => { let h = (Math.imul(a | 0, 374761393) ^ Math.imul((b | 0) + 7919, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const hue = (h) => [0, 2, 4].map((o) => Math.round(128 + 127 * Math.cos(((h / 60 + o) * Math.PI) / 3)));
+
+function makePlay(canvas, stage) {
+  const P = { W: 1, H: 1, parts: [], bg: [0, 0, 0], mx: -999, my: -999, lx: -999, ly: -999, blast: 0, t: 0 };
+  // px is RGBA; every pixel that is not see-through becomes a loose part.
+  P.load = (px, W, H, bg) => {
+    P.W = W; P.H = H; P.bg = bg; P.parts = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 4;
+      if (px[o + 3]) P.parts.push({ hx: x, hy: y, x, y, vx: 0, vy: 0, r: px[o], g: px[o + 1], b: px[o + 2], r0: px[o], g0: px[o + 1], b0: px[o + 2], loose: 0 });
+    }
+  };
+  // Back to the drawing as it was, for a change of mode.
+  P.reset = () => { for (const p of P.parts) { p.loose = 0; p.r = p.r0; p.g = p.g0; p.b = p.b0; } };
+  P.step = () => {
+    const { W, H, parts, bg, mx, my } = P, m = playMode, t = P.t++, s = Math.max(1, W / 320), away = mx < -900;
+    const pvx = away || P.lx < -900 ? 0 : mx - P.lx, pvy = away || P.lx < -900 ? 0 : my - P.ly;
+    P.lx = mx; P.ly = my;
+    const img = new Uint8ClampedArray(W * H * 4);
+    for (let k = 0; k < img.length; k += 4) { img[k] = bg[0]; img[k + 1] = bg[1]; img[k + 2] = bg[2]; img[k + 3] = 255; }
+    const far = Math.hypot(W, H);
+    for (const p of parts) {
+      const dx = p.x - mx, dy = p.y - my, d = Math.hypot(dx, dy) || 1;
+      const hdx = p.hx - mx, hdy = p.hy - my, hd = Math.hypot(hdx, hdy);
+      let spring = 0.05, damp = 0.86, cr = p.r, cg = p.g, cb = p.b, tx = null, ty = p.hy;
+      const push = (R, f) => { if (d < R) { const a = ((R - d) / R) * f; p.vx += (dx / d) * a; p.vy += (dy / d) * a; } };
+      if (m === 'push') push((P.blast ? 60 : 16) * s, P.blast ? 9 : 2.2);
+      else if (m === 'jelly') { push((P.blast ? 60 : 22) * s, P.blast ? 9 : 2.6); spring = 0.09; damp = 0.965; }
+      else if (m === 'magnet') { if (d > 2) push(48 * s, -1.4); }
+      else if (m === 'swirl') { const R = 58 * s; if (d < R) { const a = ((R - d) / R) * 1.7; p.vx += (-dy / d) * a - (dx / d) * 0.3; p.vy += (dx / d) * a - (dy / d) * 0.3; } }
+      else if (m === 'hole') { const R = 120 * s; spring = 0.02; if (d < R && d > 2) { const a = (R - d) / R; p.vx += ((-dx / d) * 1.3 - (dy / d) * 1.6) * a; p.vy += ((-dy / d) * 1.3 + (dx / d) * 1.6) * a; } }
+      else if (m === 'wind') { const R = 52 * s; if (d < R) { p.vx += pvx * 0.3 * ((R - d) / R); p.vy += pvy * 0.3 * ((R - d) / R); } }
+      else if (m === 'scatter') { if (d < 20 * s) { p.vx += (Math.random() - 0.5) * 12; p.vy += (Math.random() - 0.5) * 12; } }
+      else if (m === 'explode') { if (P.blast) { const a = 16 * (1 - d / far); p.vx += (dx / d) * a; p.vy += (dy / d) * a; } }
+      else if (m === 'melt') { if (hd < 14 * s || d < 8 * s) p.loose = 150; }
+      else if (m === 'drop') { if (P.blast) { p.loose = 190; p.vx += (Math.random() - 0.5) * 3; } push(16 * s, 2.2); }
+      else if (m === 'paint') { if (hd < 12 * s) [p.r, p.g, p.b] = hue(t * 5 + hd * 8); cr = p.r; cg = p.g; cb = p.b; }
+      else if (m === 'glow') { const a = Math.max(0, 1 - hd / (46 * s)); cr += (255 - cr) * a; cg += (255 - cg) * a; cb += (255 - cb) * a; if (!away && a === 0) { cr *= 0.45; cg *= 0.45; cb *= 0.45; } }
+      else if (m === 'wave') { tx = p.hx; ty = p.hy + Math.sin(hd / (5 * s) - t * 0.35) * 5 * s * Math.max(0, 1 - hd / (95 * s)); }
+      else if (m === 'stretch') { const a = Math.max(0, 1 - hd / (85 * s)) * 0.6; tx = p.hx - hdx * a; ty = p.hy - hdy * a; }
+      else if (m === 'lens') { const R = 44 * s, a = hd < R ? 1 + (1 - hd / R) * 1.1 : 1; tx = mx + hdx * a; ty = my + hdy * a; if (away) { tx = p.hx; ty = p.hy; } }
+      else if (m === 'shake') { const a = Math.max(0, 1 - hd / (70 * s)) * 5 * s; tx = p.hx + (Math.random() - 0.5) * 2 * a; ty = p.hy + (Math.random() - 0.5) * 2 * a; }
+      else if (m === 'glitch') { const band = 14 * s, a = Math.max(0, 1 - Math.abs(hdy) / band); tx = p.hx + (noise(Math.floor(p.hy / (2 * s)), Math.floor(t / 3)) - 0.5) * 26 * s * a; }
+
+      if (tx !== null) {
+        // These modes place the pixel directly, easing towards the spot.
+        const ease = m === 'shake' || m === 'glitch' ? 1 : 0.35;
+        p.vx = p.vy = 0; p.x += (tx - p.x) * ease; p.y += (ty - p.y) * ease;
+      } else if (p.loose > 0) {
+        // Falling: no pull home until the time runs out; the floor stops or bounces it.
+        p.loose--;
+        p.vy += 0.3 * s; p.vx *= 0.97;
+        p.x += p.vx; p.y += p.vy;
+        if (p.y > H - 1) { p.y = H - 1; p.vy = m === 'drop' ? -p.vy * 0.55 : 0; }
+        if (p.x < 0 || p.x > W - 1) { p.x = Math.max(0, Math.min(W - 1, p.x)); p.vx = -p.vx * 0.5; }
+      } else {
+        p.vx = (p.vx + (p.hx - p.x) * spring) * damp;
+        p.vy = (p.vy + (p.hy - p.y) * spring) * damp;
+        p.x += p.vx; p.y += p.vy;
+      }
+      const X = Math.round(p.x), Y = Math.round(p.y);
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const o = (Y * W + X) * 4;
+      img[o] = cr; img[o + 1] = cg; img[o + 2] = cb;
+    }
+    P.blast = 0;
+    draw(canvas, img, W, H);
+  };
+  const point = (e) => {
+    const box = canvas.getBoundingClientRect();
+    P.mx = ((e.clientX - box.left) / box.width) * P.W;
+    P.my = ((e.clientY - box.top) / box.height) * P.H;
+  };
+  stage.addEventListener('pointermove', point);
+  stage.addEventListener('pointerdown', (e) => { point(e); P.blast = 1; });
+  stage.addEventListener('pointerleave', () => { P.mx = P.my = P.lx = P.ly = -999; });
+  plays.push(P);
+  return P;
+}
+// The list of play modes, shown beside the editor's playground and an icon's.
+function modeGrid(box, note) {
+  box.replaceChildren(...PLAY_MODES.map(([id, name, icon]) => {
+    const b = el('button', { type: 'button', className: 'card mode', value: id }, el('i', { className: `ph ${icon}` }), el('span', { textContent: name }));
+    b.onclick = () => { playMode = id; localStorage.setItem('pixel-type-play-mode', id); for (const P of plays) P.reset(); for (const r of refreshers) r(); };
+    return b;
+  }));
+  refreshers.push(() => {
+    for (const b of box.children) b.setAttribute('aria-pressed', String(b.value === playMode));
+    const hint = PLAY_MODES.find((x) => x[0] === playMode)[3];
+    if (note.dataset.hint !== hint) { note.dataset.hint = hint; note.textContent = hint; }
+  });
+}
+const hexRgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+const textPlay = makePlay($('play-canvas'), $('stage'));
+modeGrid($('play-modes'), $('play-hint'));
+function loadTextPlay() {
+  stale.play = false;
+  const spec = { ...state, bg: 'transparent', fx: [] };
+  const info = clipInfo(spec);
+  textPlay.load(renderStill(spec), info.W, info.H, hexRgb(isHex(state.bg) ? state.bg : PALETTES[state.palette].bg));
+}
+
+// ---------- icon pack: every icon in its coloured versions, and the pictures ----------
+
+const ICON_FILTERS = [['all', 'All'], ['1', 'Solid'], ['2', '2 colours'], ['3', '3 colours'], ['shadow', 'Shadow'], ['back', 'Background'], ['pics', 'Pictures']];
+const MIXED = [{ tones: 1 }, { tones: 2 }, { tones: 3 }, { tones: 3, shadow: true }, { tones: 2, back: 'square' }, { tones: 3, shadow: true, back: 'circle' }];
+let iconFilter = localStorage.getItem('pixel-type-icon-filter') || 'all';
+function versionFor(icon, i) {
+  const pick = iconFilter === 'shadow' ? { tones: 1 + (i % 3), shadow: true }
+    : iconFilter === 'back' ? { tones: 1 + (i % 3), shadow: i % 2 === 1, back: i % 2 ? 'circle' : 'square' }
+      : ['1', '2', '3'].includes(iconFilter) ? { tones: Number(iconFilter) } : MIXED[i % MIXED.length];
+  return { tones: 1, shadow: false, back: 'none', colour: iconColour(icon.id), ...pick };
+}
+const artOf = (icon, v) => (icon.bm ? iconArt(versionId(icon.id, v)) : icon);
+function paintArt(c, art, zoom) {
+  c.width = c.height = art.size;
+  c.style.width = c.style.height = `${art.size * zoom}px`;
+  const g = c.getContext('2d');
+  art.rows.forEach((r, y) => r.forEach((col, x) => { if (col) { g.fillStyle = `rgb(${col})`; g.fillRect(x, y, 1, 1); } }));
+}
+function buildIcons() {
+  const list = iconFilter === 'pics' ? PICTURE_LIST : iconFilter === 'all' ? [...ICON_LIST, ...PICTURE_LIST] : ICON_LIST;
+  $('icon-pack').replaceChildren(...list.map((icon, i) => {
+    const v = icon.bm ? versionFor(icon, i) : null;
+    const c = el('canvas');
+    paintArt(c, artOf(icon, v), 4);
+    const b = el('button', { type: 'button', className: 'gcard' }, el('span', { className: 'art' }, c), el('span', { className: 'cap', textContent: icon.name }));
+    b.onclick = () => openDetail(icon, v);
+    return b;
+  }));
+}
+segmented($('icon-filters'), ICON_FILTERS, () => iconFilter, (v) => { iconFilter = v; localStorage.setItem('pixel-type-icon-filter', v); for (const r of refreshers) r(); buildIcons(); });
+buildIcons();
+
+// Icon details: pick the version, use it in the editor, or play with it.
+let detail = null, iconTab = 'details';
+const iconPlay = makePlay($('icon-play-canvas'), $('icon-play-stage'));
+modeGrid($('icon-play-modes'), $('icon-play-hint'));
+const setDetail = (fn) => { fn(); drawDetail(); };
+function drawDetail() {
+  const art = artOf(detail.icon, detail.v);
+  $('detail-name').textContent = detail.icon.name;
+  paintArt($('detail-canvas'), art, 14);
+  $('detail-still').hidden = iconTab === 'play'; $('icon-play-stage').hidden = iconTab !== 'play';
+  $('detail-options').hidden = !detail.v || iconTab === 'play';
+  $('detail-actions').hidden = iconTab === 'play';
+  $('icon-play-options').hidden = iconTab !== 'play';
+  $('detail-beside').hidden = !detail.v;
+  // The playground shows the same art, four times larger, in the middle of a small stage.
+  const W = 160, H = 90, z = 4, px = new Uint8ClampedArray(W * H * 4), x0 = (W - art.size * z) >> 1, y0 = (H - art.size * z) >> 1;
+  art.rows.forEach((r, y) => r.forEach((col, x) => {
+    if (col) for (let v = 0; v < z; v++) for (let u = 0; u < z; u++) { const o = ((y0 + y * z + v) * W + x0 + x * z + u) * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255; }
+  }));
+  iconPlay.load(px, W, H, [27, 16, 54]);
+  for (const r of refreshers) r();
+}
+function openDetail(icon, v) {
+  detail = { icon, v: v ? { ...v } : null };
+  iconTab = 'details';
+  $('icon-browse').hidden = true; $('icon-detail').hidden = false;
+  drawDetail();
+}
+$('detail-back').onclick = () => { detail = null; $('icon-detail').hidden = true; $('icon-browse').hidden = false; };
+segmented($('detail-tabs'), [['details', 'Details'], ['play', 'Playground']], () => iconTab, (v) => setDetail(() => { iconTab = v; }));
+segmented($('detail-tones'), [['1', 'Solid'], ['2', '2'], ['3', '3']], () => detail?.v?.tones, (v) => setDetail(() => { detail.v.tones = Number(v); }));
+segmented($('detail-shadow'), [['false', 'Off'], ['true', 'On']], () => !!detail?.v?.shadow, (v) => setDetail(() => { detail.v.shadow = v === 'true'; }));
+segmented($('detail-back-kind'), [['none', 'None'], ['square', 'Square'], ['circle', 'Circle']], () => detail?.v?.back, (v) => setDetail(() => { detail.v.back = v; }));
+const colourButtons = ICON_COLOURS.map((hex) => {
+  const b = el('button', { type: 'button', className: 'swatch', title: hex, value: hex });
+  b.style.background = hex;
+  b.setAttribute('aria-label', hex);
+  b.onclick = () => setDetail(() => { detail.v.colour = hex; });
+  return b;
+});
+$('detail-colours').replaceChildren(...colourButtons);
+refreshers.push(() => { for (const b of colourButtons) b.setAttribute('aria-pressed', String(detail?.v?.colour === b.value)); });
+$('detail-beside').onclick = () => { change(() => { state.icon = detail.icon.id; }, { replay: true }); showTab('text'); showView('editor'); };
+$('detail-scatter').onclick = () => {
+  const id = detail.v ? versionId(detail.icon.id, detail.v) : detail.icon.id;
+  change(() => { state.decor = [...state.decor.filter((d) => d !== id), id].slice(-MAX_DECOR); }, { replay: true });
+  showTab('scene'); showView('editor');
+};
+
+// ---------- gallery ----------
+
+const FILTERS = [['looks', 'Looks'], ['fonts', 'Fonts'], ['styles', 'Styles'], ['colours', 'Colours'], ['scenes', 'Scenes'], ['motion', 'Motion'], ['yours', 'Yours']];
+const PAGE = 24;
+const FAV_KEY = 'pixel-type-favourites';
+let filter = localStorage.getItem('pixel-type-filter') || 'looks';
+let seed = Number(localStorage.getItem('pixel-type-seed')) || 0;   // changes on Refresh
+let favs = [];
+try { favs = JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { /* none saved */ }
+let cards = [];   // { canvas, spec, W, H, frames, playing, shown }
+let source = null;
+segmented($('filters'), FILTERS, () => filter, (v) => { filter = v; localStorage.setItem('pixel-type-filter', v); for (const r of refreshers) r(); buildGallery(); });
+
+// Each item: a name, the settings it shows, the editor tab to open, and whether it plays without hovering.
+function galleryItems(mode) {
+  const title = (n) => n[0] + n.slice(1).toLowerCase();
+  if (mode === 'saved') return favs.map((f) => ({ name: f.name, tab: f.tab, spec: f.spec, keepText: true }));
+  if (mode === 'looks') return LOOKS.map(lookItem);
+  if (mode === 'fonts') return FONT_LIST.map((f) => ({ name: title(f.name), tab: 'text', spec: { ...state, font: f.id, text: f.sample || title(f.name), kicker: '', sub: '', scale: sensibleScale(f.id, state.pixel) } }));
+  if (mode === 'styles') return TREATMENT_LIST.map((t) => ({ name: t.name, tab: 'look', spec: { ...state, treatment: t.id } }));
+  if (mode === 'colours') return PALETTE_LIST.map((p) => ({ name: p.name, tab: 'look', spec: { ...state, palette: p.id } }));
+  if (mode === 'scenes') {
+    const base = { ...state, decor: [], bg: isHex(state.bg) ? state.bg : '#1a1433' };
+    return [
+      ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', spec: { ...base, scenery: x.id, sky: state.sky === 'none' ? 'dusk' : state.sky } })),
+      ...FX_LIST.map((x) => ({ name: x.name, tab: 'scene', auto: true, spec: { ...base, fx: [x.id], anim: { in: 'none', loop: 'none', out: 'none' } } })),
+      ...SKY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', spec: { ...base, sky: x.id } })),
+    ];
+  }
+  if (mode === 'motion') return [
+    ...IN_LIST.filter((a) => a.id !== 'none').map((a) => ({ name: a.name, tab: 'motion', auto: true, spec: { ...state, anim: { in: a.id, loop: 'none', out: a.id } } })),
+    ...LOOP_LIST.filter((a) => a.id !== 'none').map((a) => ({ name: a.name, tab: 'motion', auto: true, spec: { ...state, anim: { in: 'none', loop: a.id, out: 'none' } } })),
+  ];
+  return presets.map((p) => ({ name: p.name, tab: 'text', spec: p.spec, keepText: true }));
+}
+const lookItem = (l) => ({ name: l.name, tab: 'text', spec: { ...DEFAULTS, ...l, scale: sensibleScale(l.font, DEFAULTS.pixel) } });
+
+// Hands out the cards a page at a time. Refresh changes the seed, which reshuffles
+// the list; Looks also mixes in freshly generated looks and never runs out.
+function gallerySource(mode) {
+  const rand = seeded(seed * 7919 + 13);
+  let list = galleryItems(mode);
+  if (seed && mode !== 'saved') { list = [...list]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } }
+  const endless = mode === 'looks' ? () => lookItem(mixLook(rand)) : null;
+  let i = 0, n = 0;
+  return {
+    next(count) {
+      const out = [];
+      while (out.length < count) {
+        n++;
+        if (endless && (n % 3 === 0 || i >= list.length)) out.push(endless());
+        else if (i < list.length) out.push(list[i++]);
+        else break;
+      }
+      return out;
+    },
+    more: () => !!endless || i < list.length,
+  };
+}
+
+// Your own text replaces a card's words, and its small lines go.
+const withMyText = (item) => (myText && !item.keepText ? { ...item.spec, text: myText, kicker: '', sub: '' } : item.spec);
+function openInEditor(shown, tabName) {
+  change(() => {
+    const keep = { width: state.width, height: state.height, pixel: state.pixel, fps: state.fps };
+    state = normalize({ ...shown, ...keep });
+    if (isHex(state.bg)) lastColour = state.bg;
+    // Shrink text that would run off the frame.
+    const room = clipInfo(state);
+    const fits = () => { const t = textSize({ ...state, kicker: '', sub: '' }); return t.w * state.scale <= room.W - 12 && t.h * state.scale <= room.H * 0.8; };
+    while (state.scale > 1 && !fits()) state.scale--;
+    // Small lines need the title at size 2 or more to come out smaller than it, so use finer pixels.
+    if ((state.kicker || state.sub) && state.scale === 1 && state.pixel > 3) { state.pixel = 3; state.scale = 2; }
+  }, { replay: true });
+  showTab(tabName);
+  showView('editor');
+}
+
+// ---------- hero: looks as game cartridges, one large in the middle ----------
+
+const HERO_BG = normalize({ text: '', bg: '#1b1036', sky: 'grape', fx: ['twinkle', 'shapes'], width: 320, height: 80, pixel: 1, timing: { in: 0, hold: 600, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' } });
+let heroList = [], heroAt = 0, heroCard = null, heroBgShown = -1;
+const heroCarts = new Map();   // look number -> its cartridge on screen
+function cartSpec(item) {
+  const full = normalize(withMyText(item));
+  const W = 540, H = 340, spec = { ...full, pixel: 1, width: W, height: H, bg: isHex(full.bg) ? full.bg : PALETTES[full.palette].bg, timing: { ...full.timing, hold: Math.min(full.timing.hold, 1.6) } };
+  const size = textSize({ ...spec, scale: 1 });
+  spec.scale = Math.max(full.kicker || full.sub ? 2 : 1, Math.floor(Math.min((W - 90) / size.w, (H * 0.55) / size.h)));
+  return spec;
+}
+// Where a cartridge sits: 0 is the big middle one, 1 either side, 2 just off stage.
+function placeCart(cart, d) {
+  const far = Math.abs(d);
+  cart.el.style.setProperty('--d', d);
+  cart.el.style.setProperty('--s', far ? 0.42 : 1);
+  cart.el.style.setProperty('--o', far === 0 ? 1 : far === 1 ? 0.5 : 0);
+  cart.el.style.setProperty('--z', 2 - far);
+  cart.el.style.pointerEvents = far > 1 ? 'none' : '';
+  cart.el.tabIndex = far > 1 ? -1 : 0;
+  cart.el.setAttribute('aria-label', d ? `Show ${cart.item.name}` : `Open ${cart.item.name} in the editor`);
+  cart.d = d;
+}
+function makeCart(n, d) {
+  const item = heroList[n], spec = cartSpec(item), canvas = el('canvas');
+  draw(canvas, renderStill(spec), spec.width, spec.height);
+  const node = el('div', { className: 'cart' }, el('div', { className: 'cart-top' }), el('div', { className: 'cart-label' }, canvas, el('div', { className: 'cart-name', textContent: item.name })), el('div', { className: 'cart-grip' }));
+  node.setAttribute('role', 'button');
+  const cart = { el: node, item, canvas, spec, W: spec.width, H: spec.height, frames: clipInfo(spec).frames, t0: 0, shown: -1, d };
+  const act = () => { if (cart.d) heroStep(cart.d); else openInEditor(withMyText(item), item.tab); };
+  node.onclick = act;
+  node.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } };
+  placeCart(cart, d);
+  return cart;
+}
+// Moves every cartridge to its new place; `dir` says which side new ones slide in from.
+function drawHero(dir = 0) {
+  const n = heroList.length, want = new Map([-2, -1, 0, 1, 2].map((d) => [(heroAt + d + n) % n, d]));
+  for (const [k, cart] of heroCarts) if (!want.has(k)) { cart.el.remove(); heroCarts.delete(k); }
+  for (const [k, d] of want) if (!heroCarts.has(k)) {
+    const cart = makeCart(k, d + dir);
+    heroCarts.set(k, cart);
+    $('carts').append(cart.el);
+  }
+  void $('carts').offsetWidth;   // let new cartridges take their starting place before they move
+  for (const [k, d] of want) placeCart(heroCarts.get(k), d);
+  if (heroCard && heroCard !== heroCarts.get(heroAt)) draw(heroCard.canvas, renderStill(heroCard.spec), heroCard.W, heroCard.H);
+  heroCard = heroCarts.get(heroAt);
+  heroCard.t0 = performance.now(); heroCard.shown = -1;
+}
+function buildHero() {
+  const rand = seeded(seed * 104729 + 7);
+  heroList = LOOKS.filter((l) => l.sky).map(lookItem);
+  for (let i = heroList.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [heroList[i], heroList[j]] = [heroList[j], heroList[i]]; }
+  heroList = heroList.slice(0, 16);
+  heroAt = 0; heroCard = null;
+  heroCarts.clear();
+  $('carts').replaceChildren();
+  drawHero();
+}
+// Steps one place at a time, so a click on a side cartridge slides it into the middle.
+const heroStep = (d) => { const dir = Math.sign(d); heroAt = (heroAt + dir + heroList.length) % heroList.length; drawHero(dir); };
+$('hero-prev').onclick = () => heroStep(-1);
+$('hero-next').onclick = () => heroStep(1);
+$('hero').onkeydown = (e) => { if (e.key === 'ArrowLeft') heroStep(-1); if (e.key === 'ArrowRight') heroStep(1); };
+
+function makeCard(item) {
+  const shown = withMyText(item);
+  const full = normalize(shown);
+  const pal = PALETTES[full.palette];
+  // Fit the text to a card about 200 wide; the card is as tall as its text needs.
+  const spec = { ...full, pixel: 1, width: 200, height: 100, bg: isHex(full.bg) ? full.bg : pal.bg, timing: { ...full.timing, hold: Math.min(full.timing.hold, 1.4) } };
+  const size = textSize(spec);
+  const small = !!(full.kicker || full.sub);   // small lines need a finer canvas to come out smaller than the title
+  const big = small || size.w > 176 || size.h > 120 ? 2 : 1;
+  const W = 200 * big;
+  const scale = Math.max(small ? 2 : 1, Math.floor(Math.min((W - (full.decor.length ? 64 : 24) * big) / size.w, ((full.scenery !== 'none' ? 70 : 110) * big) / size.h)));
+  const tilt = full.view === 'flat' ? 0 : (size.w * scale) / 2;
+  // Scenes get a widescreen card so the scenery and scattered icons have room.
+  const scene = full.decor.length || full.fx.length || full.scenery !== 'none' || full.sky !== 'none';
+  const H = Math.round(Math.max(scene ? W * 0.6 : 64 * big, size.h * scale + tilt + (36 + full.depth * 2) * big + (full.decor.length ? 56 * big : 0)));
+  Object.assign(spec, { width: W, height: H, scale });
+  const canvas = el('canvas');
+  draw(canvas, renderStill(spec), W, H);
+  const card = { canvas, spec, W, H, frames: clipInfo(spec).frames, playing: !!item.auto, auto: !!item.auto, t0: performance.now(), shown: -1 };
+  cards.push(card);
+
+  const key = JSON.stringify([item.name, shown]);
+  const heart = el('i');
+  const fav = el('button', { type: 'button', className: 'fav' }, heart);
+  const paintFav = () => {
+    const on = favs.some((f) => f.key === key);
+    fav.setAttribute('aria-pressed', String(on));
+    fav.setAttribute('aria-label', on ? `Remove ${item.name} from Saved` : `Save ${item.name}`);
+    heart.className = on ? 'ph-fill ph-heart' : 'ph ph-heart';
+  };
+  paintFav();
+  fav.onclick = (e) => {
+    e.stopPropagation();
+    favs = favs.some((f) => f.key === key) ? favs.filter((f) => f.key !== key) : [...favs, { key, name: item.name, tab: item.tab, spec: shown }];
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+    paintFav();
+  };
+  const open = () => openInEditor(shown, item.tab);
+  const b = el('div', { className: 'gcard', tabIndex: 0 }, canvas, el('div', { className: 'cap' }, el('span', { textContent: item.name }), fav));
+  b.setAttribute('role', 'button');
+  b.onpointerenter = () => { card.playing = true; card.t0 = performance.now(); };
+  b.onpointerleave = () => { if (!card.auto) { card.playing = false; draw(canvas, renderStill(spec), W, H); card.shown = -1; } };
+  b.onclick = open;
+  b.onkeydown = (e) => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } };
+  return b;
+}
+
+function addPage() {
+  $('gallery').append(...source.next(PAGE).map(makeCard));
+  $('more').hidden = !source.more();
+}
+function buildGallery() {
+  stale.gallery = false;
+  galleryFor = view;
+  const mode = view === 'saved' ? 'saved' : filter;
+  source = gallerySource(mode);
+  cards = [];
+  if (mode !== 'saved') buildHero();
+  $('gallery').replaceChildren();
+  addPage();
+  if (!cards.length) $('gallery').replaceChildren(el('p', { className: 'empty', textContent: mode === 'saved' ? 'Nothing saved yet. Press the heart on a card to keep it here.' : 'Nothing saved yet. Save a look in the editor and it shows up here.' }));
+}
+$('more').onclick = addPage;
+$('refresh').onclick = () => {
+  seed = 1 + Math.floor(Math.random() * 1e9);
+  localStorage.setItem('pixel-type-seed', String(seed));
+  buildGallery();
+};
+
+// Your own text: open the bar, type, save, and every card shows your words. Save it empty to go back.
+$('mytext').value = myText;
+$('mytext-toggle').onclick = () => {
+  const open = $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
+  $('mytext-toggle').setAttribute('aria-expanded', String(open));
+  $('mytext-bar').hidden = !open;
+  if (open) $('mytext').focus();
+};
+const saveMyText = () => { myText = $('mytext').value.trim(); localStorage.setItem(MY_KEY, myText); buildGallery(); };
+$('mytext-save').onclick = saveMyText;
+$('mytext').onkeydown = (e) => { if (e.key === 'Enter') saveMyText(); };
+
+// ---------- pixel text: every label is drawn in our own Gummy font ----------
+
+const UI_FONT = FONTS.gummy;
+const wordCache = new Map();
+function wordImage(word, s) {
+  const key = `${s}|${word}`;
+  if (wordCache.has(key)) return wordCache.get(key);
+  const glyphs = [...word].map((ch) => UI_FONT.glyphs[ch] || UI_FONT.glyphs[ch.toUpperCase()] || null);
+  const w = glyphs.reduce((sum, g) => sum + (g ? g.w : UI_FONT.space) + UI_FONT.spacing, -UI_FONT.spacing);
+  const c = el('canvas', { width: Math.max(1, w * s), height: UI_FONT.height * s });
+  const g2 = c.getContext('2d');
+  g2.fillStyle = '#fff';
+  let x = 0;
+  for (const g of glyphs) {
+    if (g) g.rows.forEach((row, y) => row.forEach((v, i) => { if (v) g2.fillRect((x + i) * s, y * s, s, s); }));
+    x += (g ? g.w : UI_FONT.space) + UI_FONT.spacing;
+  }
+  const out = { url: c.toDataURL(), w: c.width, h: c.height };
+  wordCache.set(key, out);
+  return out;
+}
+function pixelate(node) {
+  const parent = node.parentElement;
+  const text = node.nodeValue.replace(/…/g, '...').replace(/["“”]/g, "'").replace(/[()]/g, '');
+  if (!parent || !text.trim() || parent.closest('textarea, script, style, .pxl')) return;
+  const s = Number(getComputedStyle(parent).getPropertyValue('--px')) || 1;
+  const wrap = el('span', { className: 'pxl' });
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', text.trim());
+  for (const word of text.trim().split(/\s+/)) {
+    const im = wordImage(word, s);
+    wrap.append(el('span', { className: 'pxt', style: `--m:url(${im.url});width:${im.w}px;height:${im.h}px` }));
+  }
+  node.replaceWith(wrap);
+}
+function pixelateAll(root) {
+  if (root.nodeType === 3) { pixelate(root); return; }
+  if (root.nodeType !== 1) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const found = [];
+  while (walker.nextNode()) found.push(walker.currentNode);
+  found.forEach(pixelate);
+}
+new MutationObserver((changes) => {
+  for (const c of changes) {
+    if (c.type === 'characterData') pixelate(c.target);
+    else c.addedNodes.forEach(pixelateAll);
+  }
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+// The name in the top bar, drawn by the engine itself.
+const BRAND = normalize({ text: 'PIXEL TYPE', font: 'bubble', treatment: 'arcade', palette: 'arcade', anim: { in: 'none', loop: 'wave', out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width: 150, height: 22, pixel: 1, scale: 1, bg: 'transparent' });
+const brandFrames = clipInfo(BRAND).frames;
+let brandShown = -1;
+
+// ---------- transport and preview ----------
+
+$('play').onclick = () => {
+  playing = !playing;
+  if (playing) startedAt = performance.now() - (shownFrame / state.fps) * 1000;
+  setPlayIcon();
+};
+$('restart').onclick = restart;
+$('scrub').oninput = (e) => { playing = false; setPlayIcon(); scrubTo = Number(e.target.value); };
+
+for (const r of refreshers) r();
+showTab(localStorage.getItem('pixel-type-tab') || 'text');
+// An address ending in ?view=icons (or editor, saved, gallery) opens on that view,
+// and ?look=Tower%20defence opens that look in the editor.
+const asked = new URLSearchParams(location.search);
+const askedLook = LOOKS.find((l) => l.name.toLowerCase() === (asked.get('look') || '').toLowerCase());
+showView(['gallery', 'editor', 'icons', 'saved'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
+if (askedLook) openInEditor(lookItem(askedLook).spec, 'text');
+pixelateAll(document.body);
+
+function tick(now) {
+  const bf = Math.floor((now / 1000) * BRAND.fps) % brandFrames;
+  if (bf !== brandShown) { draw($('brand-canvas'), renderFrame(BRAND, bf), 150, 22); brandShown = bf; }
+  if (view === 'icons' && detail && iconTab === 'play') iconPlay.step();
+  if (view === 'gallery') {
+    // The hero's backdrop drifts slowly, and the middle cartridge plays its clip.
+    const hb = Math.floor((now / 1000) * 8);
+    if (hb !== heroBgShown) { draw($('hero-bg'), renderFrame(HERO_BG, hb % 9000), 320, 80); heroBgShown = hb; }
+    if (heroCard) {
+      const f = Math.min(Math.floor(((now - heroCard.t0) / 1000) * heroCard.spec.fps) % (heroCard.frames + 20), heroCard.frames - 1);
+      if (f !== heroCard.shown) { draw(heroCard.canvas, renderFrame(heroCard.spec, f), heroCard.W, heroCard.H); heroCard.shown = f; }
+    }
+  }
+  if (view === 'gallery' || view === 'saved') for (const c of cards) {
+    if (!c.playing) continue;
+    // Cards loop with a short empty beat between plays.
+    const f = Math.floor(((now - c.t0) / 1000) * c.spec.fps) % (c.frames + 12);
+    const frame = Math.min(f, c.frames - 1);
+    if (frame !== c.shown) { draw(c.canvas, renderFrame(c.spec, frame), c.W, c.H); c.shown = frame; }
+  }
+  if (view !== 'editor') { requestAnimationFrame(tick); return; }
+  if (tab === 'play') { if (stale.play) loadTextPlay(); textPlay.step(); requestAnimationFrame(tick); return; }
+  const info = clipInfo(state);
+  const scrub = $('scrub');
+  if (Number(scrub.max) !== info.frames - 1) scrub.max = info.frames - 1;
+  // A short pause on the empty last frame before the clip loops.
+  const loopFrames = info.frames + Math.round(info.fps * 0.5);
+  let frame = playing ? Math.floor(((now - startedAt) / 1000) * info.fps) % loopFrames : scrubTo;
+  frame = Math.min(frame, info.frames - 1);
+  if (frame !== shownFrame || dirty) {
+    draw(canvas, renderFrame(state, frame), info.W, info.H);
+    shownFrame = frame;
+    dirty = false;
+    if (playing) { scrub.value = frame; scrubTo = frame; }
+    $('time').textContent = `${(frame / info.fps).toFixed(1)} / ${info.duration.toFixed(1)}s`;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);

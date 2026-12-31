@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Type</title>
+  <link rel="stylesheet" href="/vendor/phosphor/style.css">
+  <link rel="stylesheet" href="/vendor/phosphor-fill/style.css">
+  <link rel="stylesheet" href="/app/style.css">
+</head>
+<body>
+  <header class="top">
+    <button id="brand" aria-label="Pixel Type, open the gallery"><canvas id="brand-canvas" width="150" height="22"></canvas></button>
+    <nav class="views" id="views">
+      <button data-go="gallery"><i class="ph ph-squares-four"></i>Gallery</button>
+      <button data-go="editor"><i class="ph ph-sliders-horizontal"></i>Editor</button>
+      <button data-go="icons"><i class="ph ph-shapes"></i>Icons</button>
+      <button data-go="saved"><i class="ph ph-heart"></i>Saved</button>
+    </nav>
+  </header>
+
+  <div class="view gallery-view" data-view="gallery">
+    <section class="hero" id="hero">
+      <canvas class="hero-bg" id="hero-bg" width="320" height="80"></canvas>
+      <button class="icon-btn" id="hero-prev" aria-label="Previous look"><i class="ph ph-caret-left"></i></button>
+      <div class="carts" id="carts"></div>
+      <button class="icon-btn" id="hero-next" aria-label="Next look"><i class="ph ph-caret-right"></i></button>
+    </section>
+    <div class="gallery-tools" id="gallery-tools">
+      <div class="filters" id="filters" role="group"></div>
+      <div class="tools">
+        <button class="btn" id="mytext-toggle" aria-expanded="false"><i class="ph ph-textbox"></i><span>Your text</span></button>
+        <button class="btn" id="refresh"><i class="ph ph-arrows-clockwise"></i><span>Refresh</span></button>
+      </div>
+    </div>
+    <div class="mytext-bar" id="mytext-bar" hidden>
+      <input type="text" id="mytext" class="plain" maxlength="40" placeholder="Your text" spellcheck="false" autocomplete="off" aria-label="Your text">
+      <button class="btn primary" id="mytext-save"><i class="ph ph-floppy-disk"></i><span>Save</span></button>
+    </div>
+    <div class="masonry" id="gallery"></div>
+    <button class="btn" id="more"><i class="ph ph-caret-down"></i><span>View more</span></button>
+  </div>
+
+  <div class="view icons-view" data-view="icons">
+    <div id="icon-browse">
+      <div class="filters" id="icon-filters" role="group"></div>
+      <div class="icon-pack" id="icon-pack"></div>
+    </div>
+    <div class="icon-detail" id="icon-detail" hidden>
+      <div class="detail-art">
+        <div class="detail-head">
+          <button class="icon-btn" id="detail-back" aria-label="Back to all icons"><i class="ph ph-arrow-left"></i></button>
+          <h2 id="detail-name"></h2>
+        </div>
+        <div class="detail-stage" id="detail-still"><canvas id="detail-canvas" width="16" height="16"></canvas></div>
+        <div class="stage" id="icon-play-stage" hidden><canvas id="icon-play-canvas" width="160" height="90"></canvas></div>
+      </div>
+      <div class="detail-side">
+        <div class="seg" id="detail-tabs" role="group"></div>
+        <div id="detail-options">
+          <div class="row"><label>Colours</label><div class="seg" id="detail-tones" role="group"></div></div>
+          <div class="row"><label>Shadow</label><div class="seg" id="detail-shadow" role="group"></div></div>
+          <div class="row"><label>Background</label><div class="seg" id="detail-back-kind" role="group"></div></div>
+          <div class="swatches" id="detail-colours"></div>
+        </div>
+        <div id="icon-play-options" hidden>
+          <p class="note" id="icon-play-hint"></p>
+          <div class="cards three" id="icon-play-modes"></div>
+        </div>
+        <div class="exports" id="detail-actions">
+          <button class="btn primary" id="detail-beside"><i class="ph ph-text-aa"></i><span>Put beside text</span></button>
+          <button class="btn" id="detail-scatter"><i class="ph ph-mountains"></i><span>Scatter in scene</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view editor-view" data-view="editor">
+  <main class="stage-side">
+    <div class="stage" id="stage">
+      <canvas id="canvas" width="320" height="180"></canvas>
+      <canvas id="play-canvas" width="320" height="180" hidden></canvas>
+    </div>
+    <div class="transport" id="transport">
+      <button class="icon-btn" id="play" aria-label="Pause"><i class="ph ph-pause"></i></button>
+      <button class="icon-btn" id="restart" aria-label="Restart"><i class="ph ph-arrow-counter-clockwise"></i></button>
+      <input type="range" id="scrub" min="0" max="100" value="0" aria-label="Position in clip">
+      <span class="time" id="time">0.0 / 0.0s</span>
+    </div>
+  </main>
+
+  <aside class="panel">
+    <nav class="tabs" id="tabs" role="tablist">
+      <button role="tab" data-tab="text"><i class="ph ph-text-aa"></i>Text</button>
+      <button role="tab" data-tab="look"><i class="ph ph-palette"></i>Look</button>
+      <button role="tab" data-tab="scene"><i class="ph ph-mountains"></i>Scene</button>
+      <button role="tab" data-tab="motion"><i class="ph ph-film-strip"></i>Motion</button>
+      <button role="tab" data-tab="output"><i class="ph ph-export"></i>Output</button>
+      <button role="tab" data-tab="presets"><i class="ph ph-bookmark-simple"></i>Presets</button>
+      <button role="tab" data-tab="play"><i class="ph ph-hand-pointing"></i>Play</button>
+    </nav>
+
+    <div class="pane" data-pane="play">
+      <section>
+        <h2>Playground</h2>
+        <p class="note" id="play-hint"></p>
+        <div class="cards three" id="play-modes"></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="text">
+      <section>
+        <h2>Text</h2>
+        <textarea id="text" rows="2" spellcheck="false"></textarea>
+        <div class="row"><label for="kicker">Small line above</label><input type="text" id="kicker" maxlength="40" spellcheck="false" autocomplete="off"></div>
+        <div class="row"><label for="sub">Small line below</label><input type="text" id="sub" maxlength="40" spellcheck="false" autocomplete="off"></div>
+        <div class="row"><label for="scale">Text size</label><input type="range" id="scale" min="1" max="8" step="1"><output></output></div>
+      </section>
+      <section>
+        <h2>Font <span id="font-name"></span></h2>
+        <div class="cards two" id="fonts"></div>
+      </section>
+      <section>
+        <h2>Icon <span id="icon-name"></span></h2>
+        <div class="tiles" id="icons"></div>
+        <div class="row" id="icon-pos-row"><label>Position</label><div class="seg" id="icon-pos" role="group"></div></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="scene">
+      <section>
+        <h2>Sky <span id="sky-name"></span></h2>
+        <div class="swatches" id="skies"></div>
+        <div class="row"><label>Pattern</label><div class="dd" id="backdrop"></div></div>
+      </section>
+      <section>
+        <h2>Scenery <span id="scenery-name"></span></h2>
+        <div class="cards three" id="sceneries"></div>
+      </section>
+      <section>
+        <h2>Effects <span id="fx-count"></span></h2>
+        <div class="cards three" id="fxs"></div>
+      </section>
+      <section>
+        <h2>Scattered icons <span id="decor-count"></span></h2>
+        <div class="tiles" id="decor"></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="look">
+      <section>
+        <h2>Style <span id="style-name"></span></h2>
+        <div class="cards three" id="styles"></div>
+      </section>
+      <section>
+        <h2>Colours <span id="palette-name"></span></h2>
+        <div class="chips" id="palettes"></div>
+      </section>
+      <section>
+        <h2>3D and angle</h2>
+        <div class="row"><label for="depth">Depth</label><input type="range" id="depth" min="0" max="8" step="1"><output></output></div>
+        <div class="row"><label>Direction</label><div class="seg icons" id="dir" role="group"></div></div>
+        <div class="row"><label>View</label><div class="seg" id="view" role="group"></div></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="motion">
+      <section>
+        <h2>Fits <span id="fits-font"></span></h2>
+        <p class="note" id="fits-why"></p>
+        <div class="row"><label>In</label><div class="picks" id="fits-in"></div></div>
+        <div class="row"><label>On screen</label><div class="picks" id="fits-loop"></div></div>
+      </section>
+      <section>
+        <h2>Animation</h2>
+        <div class="row"><label>In</label><div class="dd" id="anim-in"></div></div>
+        <div class="row"><label>On screen</label><div class="dd" id="anim-loop"></div></div>
+        <div class="row"><label>Out</label><div class="dd" id="anim-out"></div></div>
+        <div class="row"><label>Animate by</label><div class="seg" id="unit" role="group"></div></div>
+      </section>
+      <section>
+        <h2>Timing</h2>
+        <div class="row"><label for="t-in">In</label><input type="range" id="t-in" min="0" max="3" step="0.1"><output></output></div>
+        <div class="row"><label for="t-hold">Hold</label><input type="range" id="t-hold" min="0.5" max="10" step="0.5"><output></output></div>
+        <div class="row"><label for="t-out">Out</label><input type="range" id="t-out" min="0" max="3" step="0.1"><output></output></div>
+        <div class="row"><label for="step">Steps a second</label><input type="range" id="step" min="6" max="30" step="1"><output></output></div>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="output">
+      <section>
+        <h2>Background</h2>
+        <div class="seg" id="bg-mode" role="group"></div>
+        <div id="bg-colour">
+          <div class="swatches" id="bg-swatches"></div>
+          <div class="row"><label for="bg-hex">Hex colour</label><input type="text" id="bg-hex" maxlength="7" spellcheck="false" autocomplete="off"></div>
+        </div>
+      </section>
+      <section>
+        <h2>Pixel size</h2>
+        <div class="seg" id="pixel" role="group"></div>
+      </section>
+      <section>
+        <h2>Export</h2>
+        <div class="exports">
+          <button class="btn primary" data-format="mov"><i class="ph ph-export"></i><span>MOV</span></button>
+          <button class="btn" data-format="mp4"><i class="ph ph-export"></i><span>MP4</span></button>
+          <button class="btn" data-format="png"><i class="ph ph-export"></i><span>PNG frames</span></button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </section>
+    </div>
+
+    <div class="pane" data-pane="presets">
+      <section>
+        <h2>Save this look</h2>
+        <div class="save-row">
+          <input type="text" id="preset-name" class="plain" maxlength="48" placeholder="Name" spellcheck="false" autocomplete="off" aria-label="Preset name">
+          <button class="btn primary" id="preset-save"><i class="ph ph-floppy-disk"></i><span>Save</span></button>
+        </div>
+        <p class="status" id="preset-status" role="status"></p>
+      </section>
+      <section>
+        <h2>Saved <span id="preset-count"></span></h2>
+        <div class="presets" id="preset-list"></div>
+      </section>
+      <section id="export-all-section">
+        <h2>Export all</h2>
+        <div class="seg" id="all-format" role="group"></div>
+        <button class="btn" id="export-all"><i class="ph ph-export"></i><span>Export all</span></button>
+        <p class="status" id="all-status" role="status"></p>
+      </section>
+    </div>
+  </aside>
+  </div>
+
+  <script type="module" src="/app/app.js"></script>
+</body>
+</html>

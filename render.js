@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// Render a clip without opening the app.
+//   node render.js '{"text":"HELLO","font":"quill"}' mov
+//   node render.js clip.json mp4 my-title
+//   node render.js --preset my-look mov "New words"
+//   node render.js --all mov
+//   node render.js --look "Tower defence" gif "My words"
+//   node render.js --random 7 still "My words"
+//   node render.js --options
+// Add --out <folder> to any of them to choose where the file goes.
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { exportClip } from './src/export-node.js';
+
+import { getPreset, listPresets, exportAll } from './src/presets-node.js';
+import { DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
+import { LOOKS, mixLook, seeded } from './src/looks.js';
+
+const args = process.argv.slice(2);
+let outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'exports');
+const at = args.indexOf('--out');
+if (at >= 0) outDir = path.resolve(args.splice(at, 2)[1]);
+// A look's own small lines belong to its own words, so new words drop them.
+const clean = (t) => String(t).replace(/\\n|\n/g, ' ');
+const reword = (spec, text) => (text ? { ...spec, text: text.replace(/\\n/g, '\n'), kicker: '', sub: '' } : spec);
+const report = (r) => console.log(`${r.file}  (${r.frames} frames, ${r.seconds.toFixed(1)}s)`);
+const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
+
+if (args[0] === '--list') {
+  for (const p of listPresets()) console.log(`${p.id}  "${p.spec.text.replace(/\n/g, ' / ')}"  ${p.spec.font}, ${p.spec.treatment}, ${p.spec.palette}`);
+} else if (args[0] === '--options') {
+  const ids = (list) => list.map((x) => x.id).join(' ');
+  console.log(`FONTS (id: best in / best loop animations)
+${FONT_LIST.map((f) => `  ${f.id}: ${f.fits ? `${f.fits.in.join(' ')} / ${f.fits.loop.join(' ')}` : ''}`).join('\n')}
+TREATMENTS  ${ids(TREATMENT_LIST)}
+PALETTES  ${ids(PALETTE_LIST)}
+ANIM IN AND OUT  ${ids(IN_LIST)}
+ANIM LOOP  ${ids(LOOP_LIST)}
+SKIES  ${ids(SKY_LIST)}
+SCENERY  ${ids(SCENERY_LIST)}
+FX (up to 3)  ${ids(FX_LIST)}
+BACKDROPS  ${ids(BACKDROP_LIST)}
+DIRS  ${Object.keys(DIRS).join(' ')}
+VIEWS  flat iso-up iso-down
+PICTURES (for icon or decor)  ${ids(PICTURE_LIST)}
+ICONS (for icon or decor; add @3sq@ff4d6d style endings for coloured versions)  ${ids(ICON_LIST)}
+LOOKS  ${LOOKS.map((l) => l.name).join(' | ')}
+DEFAULTS  ${JSON.stringify(DEFAULTS)}`);
+} else if (args[0] === '--look') {
+  const [, name, format = 'mov', text] = args;
+  const look = LOOKS.find((l) => l.name.toLowerCase() === String(name).toLowerCase());
+  if (!look) { console.error(`No look called "${name}". Run --options to see them.`); process.exit(1); }
+  report(await exportClip(reword(look, text), format, outDir, `${clean(text || look.name)}-${stamp()}`));
+} else if (args[0] === '--random') {
+  const [, seed = Date.now() % 100000, format = 'mov', text] = args;
+  const look = mixLook(seeded(Number(seed)));
+  console.log(`seed ${seed}: ${JSON.stringify({ ...look, name: undefined })}`);
+  report(await exportClip(reword(look, text), format, outDir, `${clean(text || look.text)}-${stamp()}`));
+} else if (args[0] === '--all') {
+  const r = await exportAll(args[1] || 'mov');
+  console.log(`${r.files.length} clips in ${r.folder}`);
+} else if (args[0] === '--preset') {
+  // An optional last value replaces the preset's text, to reuse a look for new words.
+  const [, name, format = 'mov', text] = args;
+  const p = getPreset(name);
+  const r = await exportClip(text ? { ...p.spec, text } : p.spec, format, outDir, `${text || p.id}-${stamp()}`);
+  console.log(`${r.file}  (${r.frames} frames, ${r.seconds.toFixed(1)}s)`);
+} else if (args[0]) {
+  const [input, format = 'mov', name] = args;
+  const spec = JSON.parse(existsSync(input) ? readFileSync(input, 'utf8') : input);
+  const r = await exportClip(spec, format, outDir, name && `${name}-${stamp()}`);
+  console.log(`${r.file}  (${r.frames} frames, ${r.seconds.toFixed(1)}s)`);
+} else {
+  console.error(`Usage:
+  node render.js <settings.json | JSON text> [mov|mp4|gif|png|still] [name]
+  node render.js --look <name> [format] ["New text"]
+  node render.js --random [seed] [format] ["New text"]
+  node render.js --preset <name> [format] ["New text"]
+  node render.js --all [format]
+  node render.js --list      saved presets
+  node render.js --options   every font, style, colour, scene and icon
+  Add --out <folder> to choose where the file goes.`);
+  process.exit(1);
+}

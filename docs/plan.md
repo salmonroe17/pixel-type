@@ -1,0 +1,138 @@
+# Pixel Type: plan
+
+**Status:** 2026-12-31. 24 fonts, 90 recommended looks plus endless generated ones, 30 skies, 20 kinds of scenery, 22 effects, 311 icons in coloured versions and 12 pictures built. The gallery has a cartridge hero, favourites, refresh, view more and your-own-text. 2 questions open.
+
+## Summary
+
+Pixel Type is its own app for making animated pixel-art text and icons for YouTube videos. You type some words, pick a pixel font, a colour palette, a style (shadow, outline, 3D block and so on), an optional icon, and an animation for how it comes in, sits on screen and leaves. Then you export a clip with a see-through background, on a colour, or on green. Later it will turn a picture into an animated pixel clip.
+
+Everything is drawn fresh. The reference images set the range of styles; no font or artwork is copied from them, and no outside font file is used.
+
+A clip is separate choices stacked together, so every choice works with every other one.
+
+| Layer | What it is | Built so far |
+|---|---|---|
+| Font | The letter shapes | 24 (11 hand-placed, 1 leaned from Brick, 12 pen-drawn) |
+| Style | How the letters are filled and decorated | 16 |
+| Palette | The colours | 24 |
+| 3D and angle | Depth 0 to 8 in five directions; flat or isometric | Built |
+| Icon | A one-colour pixel icon left, right or above the text, or scattered in the scene | 104 |
+| Picture | A multi-colour pixel picture scattered in the scene; keeps its own colours | 12 |
+| Scene | What sits behind the text: a sky, scenery, moving effects, a pattern, scattered icons | 15 skies, 10 kinds of scenery, 11 effects (up to 3 at once), 7 patterns, up to 8 icons |
+| Small lines | One small line above the text and one below, same font and colours, half the size | 2 |
+| Animation | In, on screen, out | 16 in and out, 7 on screen |
+| Preset | A saved look, text included | Built, plus 76 recommended looks |
+
+## Open questions
+
+| # | Question | My pick | Why, and what it costs |
+|---|---|---|---|
+| Q12 | Which of the 12 pen-drawn fonts still need redrawing by hand? | **None until you have used them in a video** | 11 fonts are hand-drawn now. The pen-drawn ones (Vogue, Press, Anvil, Fizz, Turbo, Deco, Saloon, Lores and the thin scripts) hold up at normal sizes. Each redraw is about a session of work |
+| Q13 | Should picking a font also switch the animation to its best fit? | **No: show the fits first in the lists, and let you click them** | Switching by itself would overwrite an animation you had chosen on purpose |
+
+## Decided
+
+| # | Decision | Date |
+|---|---|---|
+| D1 | This is its own app, not part of a game | 2026-12-31 |
+| D2 | Inspired by the reference images, nothing copied from them | 2026-12-31 |
+| D3 | Q1: lives in `Abandoned games/pixel-type/` for now | 2026-12-31 |
+| D4 | Q2: runs on the Mac and opens in the browser | 2026-12-31 |
+| D5 | Q3: you edit with Claude, so every clip can also be rendered from the command line (`render.js`). Exports: `.mov` (ProRes 4444), `.mp4`, PNG frames | 2026-12-31 |
+| D6 | Q4: 1920x1080 at 30 frames a second; motion in steps, 12 a second, adjustable | 2026-12-31 |
+| D7 | Q5: original fonts first; dropping in your own font file is still to build (stage 2) | 2026-12-31 |
+| D8 | Q6, changed: the pen-drawn fonts get lowercase for free, so 6 of 12 fonts have it (plus Fizz, which uses small capitals) | 2026-12-31 |
+| D9 | Q7, changed: you asked for at least three times the colours, so 24 palettes. Saving your own is still to build | 2026-12-31 |
+| D10 | Q8: our own pixel icon library, drawn by hand on a 12x12 grid | 2026-12-31 |
+| D11 | Q9: one clip at a time | 2026-12-31 |
+| D12 | Q10: picture-to-pixel-video stays stage 5 | 2026-12-31 |
+| D13 | Q11: thin slice first, then the reference fonts straight after | 2026-12-31 |
+| D14 | Background is see-through by default and can be set to any colour or green | 2026-12-31 |
+| D15 | Text can be given 3D depth and an isometric angle | 2026-12-31 |
+| D16 | Each font lists the animations that suit it, with the reason | 2026-12-31 |
+| D18 | The gallery is the first screen: recommended looks, every font, style, colour set and animation, and your saved presets. Clicking one opens the editor | 2026-12-31 |
+| D19 | The app's own labels are drawn in our Gummy pixel font; typed text boxes stay in a normal font | 2026-12-31 |
+| D20 | A playground view lets you push the pixels of the current text around with the pointer | 2026-12-31 |
+| D21 | Q16: Diner redrawn by hand, upright, then leaned by code so the lean steps like real pixel script | 2026-12-31 |
+| D22 | Q17: Diner's capitals have a hand-drawn curl. The pen-drawn scripts keep their plain capitals | 2026-12-31 |
+| D23 | Looks can be scenes: a background pattern plus scattered icons, built from our own one-colour icons tinted by the palette | 2026-12-31 |
+| D24 | Q18: Gothic redrawn by hand as blackletter, Melody redrawn by hand as fat flared capitals | 2026-12-31 |
+| D25 | Scenes are built from a sky, scenery, up to 3 moving effects, a pattern and scattered icons. Sky, scenery and patterns need a colour background; effects also draw on see-through clips | 2026-12-31 |
+| D26 | Small lines above and below the title use the same font and colours at half the size | 2026-12-31 |
+| D27 | Q19: 12 hand-drawn multi-colour pictures, placed with the scattered icons | 2026-12-31 |
+| D28 | Nearly every recommended look is a scene, and their wording is short funny game sayings | 2026-12-31 |
+| D29 | An Icons page (top right) shows the whole pack. Clicking an icon puts it beside the text; clicking a picture scatters it in the scene | 2026-12-31 |
+| D30 | A look with small lines opens at pixel size 3 when its title would otherwise be at size 1, so the small lines come out smaller | 2026-12-31 |
+| D31 | Q20: Groovy redrawn by hand as a chunky bell-bottom face. Scroll is now the upright cut of the hand-drawn Diner script, so the two are one family | 2026-12-31 |
+| D32 | Q21: the three thin scripts (Ribbon, Brush, Marker) have looped calligraphy capitals, drawn as pen strokes so all three share them | 2026-12-31 |
+| D33 | Q22: Doodle, a wobbly hand-drawn font with its own numbers and symbols (including @ $ & %) | 2026-12-31 |
+| D34 | Q14: icons stay one colour so they take every style and palette. Colour comes from the separate pictures | 2026-12-31 |
+| D35 | Gallery: a heart on every card saves it to Saved (top bar); Refresh reshuffles and generates new looks; View more loads 24 more; Your text shows your own words on every card | 2026-12-31 |
+| D36 | Icons come in versions: one, two or three tones of a colour, with a shadow, with a square or round tile behind. Filters on the Icons page; clicking an icon opens its details | 2026-12-31 |
+| D37 | The playground left the top bar. It is the Play tab in the editor (for text) and the Playground tab in icon details (for an icon) | 2026-12-31 |
+| D38 | Backgrounds and effects doubled: 30 skies, 20 kinds of scenery, 22 effects. 14 tower and isometric looks added | 2026-12-31 |
+| D39 | Icon pack grown from 104 to 311 drawings, in themed sets: social and creator gear, game items, emotes, food, nature and animals, shapes and everyday things | 2026-12-31 |
+| D40 | Gallery hero: 16 scene looks as game cartridges, one large in the middle and a smaller faded one each side, over a slowly moving backdrop. Arrows, arrow keys or a click on a side cartridge move along; the middle one opens in the editor | 2026-12-31 |
+| D41 | Hero cartridges slide between places in steps, and the middle one is over twice its first size (label 540 by 340) | 2026-12-31 |
+| D42 | Playground has 17 play modes (push, magnet, swirl, black hole, jelly, wind, scatter, melt, drop, explode, wave, stretch, lens, shake, glitch, paint, glow), picked in the editor's Play tab or an icon's Playground tab | 2026-12-31 |
+| D43 | Command line gained `gif` and `still` formats and `--look`, `--random`, `--options`, `--out`; a `pixel-type` skill uses them to make titles from any chat | 2026-12-31 |
+| D44 | README written with a code-drawn comic and real screenshots (`scripts/comic.js`, `scripts/shots.js`) | 2026-12-31 |
+| D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
+
+## The plan
+
+### Stage 1: thin slice (done)
+
+Engine, three hand-placed fonts (Brick, Quill, Wire), live preview, export to `.mov`, `.mp4` and PNG frames, command-line render, project `CLAUDE.md`.
+
+### Stage 2: fonts and styles (in progress)
+
+- Done: nine pen-drawn fonts in the style of the references. Vogue and Vogue Italic (fine serif), Press (bold serif), Anvil (slab), Gummy (soft bold), Bubble (rounded heavy capitals), Turbo (wide techno), Fizz (playful small capitals), Deco (thin geometric). Brick with the Arcade 3D and Bevel styles covers the two arcade references.
+- Done: 14 styles, 24 palettes, 3D depth and direction, isometric view.
+- Done: Gummy and Bubble redrawn by hand, pixel by pixel. Gummy keeps both cases; Bubble is heavy capitals.
+- Done: eight more pen-drawn fonts. Joined scripts from a new set of handwriting strokes: Ribbon (thin), Brush, Marker, Diner (fat retro), Scroll (upright). Display: Gothic (pointed), Saloon (wide poster slab), Groovy (fat seventies slab).
+- Done: an Outline only style, for hollow letters.
+- Done: Diner redrawn by hand with curled capitals. New fonts: Lores (square low-res), Dash (Brick leaned over), Melody (flared title capitals).
+- Done: a Gradient style.
+- Done: Gothic and Melody redrawn by hand.
+- Done: Groovy and Scroll redrawn by hand.
+- Done: looped calligraphy capitals for Ribbon, Brush and Marker.
+- Done: Doodle, the wobbly hand-drawn font.
+- Not started: drop in your own font file and have it turned into pixels.
+- Not started: save your own palette.
+
+**Done when:** you have looked through every font and style in the app and none is marked for a redraw.
+
+### Stage 3: animation library (in progress)
+
+- Done: 16 entrances, each also usable as an exit: cut, typewriter, pixel dissolve, drop and bounce, scanline wipe, glitch, scramble, pop, slide, rise, stamp, zoom, wipe across, build up, blinds, flicker on.
+- Done: 7 on-screen loops: still, wave, bob, float, pulse, jitter, shimmer.
+- Done: per-font fits, shown first in the lists and as quick picks.
+- Done: presets. Save a look under a name, load it, delete it, and export every preset in one go, from the Presets tab or the command line. A preset keeps its text, and the command line can reuse a preset's look with new words.
+- Done: 76 recommended looks, 67 of them scenes, worded as funny game sayings (`src/looks.js`), shown in the gallery and usable from the command line by name.
+- Not started: more entrances (pixel rain, mosaic, spin flip, sparkle) and exits (explode, fall away).
+
+**Done when:** the extra entrances and exits are in and each is listed against the fonts it suits.
+
+### Stage 4: pixel icon library (in progress)
+
+- Done: scenes. Skies, scenery, moving effects, patterns and scattered icons, set in the editor's Scene tab and browsable under Scenes in the gallery.
+- Done: small lines above and below the title.
+- Done: 104 one-colour icons, 12 colour pictures and the Icons page.
+- Icons take the text's colours, style and animation, placed left, right or above.
+- Not started: grow to 100 icons; icons with their own 2 to 4 frame animation; icon alone with no text.
+
+**Done when:** 100 icons, each animated, searchable in the picker.
+
+### Stage 5: picture to pixel video (not started)
+
+Drop in an image, reduce it to a pixel grid and a limited palette, then animate it with the same library.
+
+**Done when:** a photo becomes a pixel clip with a see-through or green background.
+
+## Not doing
+
+- **Copying fonts or using outside font files.** Every letter shape is my own.
+- **Sound effects.** Not asked for; easy to add in the edit.
+- **A built-in multi-clip timeline.** The edit is the timeline.
+- **AI image generation for fonts or icons.** Hand-placed pixels stay crisp and cost nothing.

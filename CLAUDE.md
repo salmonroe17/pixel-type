@@ -1,0 +1,42 @@
+# Pixel Type
+
+An app for making animated pixel-art text (later icons, and picture-to-pixel video) for YouTube videos. Clips export with a see-through background or on green. Its own app, not a game.
+
+## Where things live
+
+- `src/engine.js`: draws one frame of a clip into a small pixel grid. Shared by the app preview and the exporter; keep it free of browser and Node APIs.
+- `src/fonts/`: `brick`, `quill`, `wire`, `gummy`, `bubble`, `diner` (and `scroll`, its upright cut), `gothic`, `melody`, `groovy`, `doodle` are hand-placed text grids (`#` is a pixel). The rest are drawn by `stroke.js` from the letter strokes in `skeleton.js`; their pen settings and each font's best-fit animations are in `index.js`. Joined handwriting strokes are in `script.js`. `slant.js` leans a hand-placed font.
+- `src/icons.js`: our own pixel icons, 12x12 text grids drawn in one colour. `iconArt` makes the coloured versions (tones, shadow, tile); a version is written `heart@3sq@ff4d6d`. Newer icons are in `src/icon-sets/`, one file per theme; `node scripts/icon-sheet.js out.png [first] [count]` draws them on a sheet. `src/pictures.js`: multi-colour pictures, 16x16.
+- `src/scenes.js`: what sits behind the text. Skies, scenery and moving effects, all drawn by code.
+- `src/treatments.js`, `src/palettes.js`, `src/animations.js`: the style, colour and animation libraries.
+- `src/looks.js`: the recommended looks shown in the gallery, and `mixLook`, which generates new ones.
+- `src/export-node.js`: renders frames and pipes them to ffmpeg. `render.js` is the command-line way in.
+- `app/`: the screen (plain HTML, CSS and JS, no build step). Four views: gallery, editor, icons, saved (the gallery showing favourites). The playground is the editor's Play tab and a tab in icon details. Favourites, your-own-text and the refresh seed live in the browser's local storage. Every label is drawn in our Gummy font by the pixel text code in `app.js`, so write labels as plain text and use only letters Gummy has. `server.js` serves it and runs exports.
+- `presets/`: saved looks, one JSON file each (`src/presets-node.js`). Shared by the app's Presets tab and the command line.
+- `exports/`: finished clips. Not tracked.
+- `docs/plan.md`: the plan, decisions and open questions.
+
+## Run and check
+
+- Start: `npm start`, then http://localhost:5211 (also the `pixel-type` entry in `../.claude/launch.json`).
+- Check fonts, icons and pictures: `npm run check`. Add a folder path to also write a specimen image of each font there.
+- Compare many settings in one image: `node scripts/sheet.js out.png '[{"text":"A"},{"text":"B","font":"vogue"}]'`.
+- Presets from the command line: `node render.js --list`, `--preset <name> [format] ["New text"]`, `--all [format]`.
+- Looks from the command line: `node render.js --look "<name>" [format] ["New text"]`, `--random [seed] ...`, `--options` (lists every id), `--out <folder>`. The `pixel-type` skill in `~/.claude/skills` drives these from any chat, so keep them working.
+- README pictures: `node scripts/comic.js` then `node scripts/shots.js` (needs Google Chrome and the app running). The app opens on a view or look with `?view=icons` or `?look=<name>`.
+- Render without the app: `node render.js '{"text":"HELLO","font":"quill"}' mov`. Formats: `mov` (ProRes 4444), `mp4`, `gif`, `png` (frames), `still` (one PNG). `bg` is `transparent` (default), `green` or a hex colour; a see-through `mp4` comes out on green. All settings are listed in `DEFAULTS` in `src/engine.js`.
+
+## After each change
+
+1. Run `npm run check` after touching any font or icon.
+2. Restart the server after changing anything in `src/` (exports keep the old code until then).
+3. Look at the result: specimen images for fonts, the running app for anything on screen.
+4. Update the step's status in `docs/plan.md`.
+
+## Rules
+
+- Every font, icon and artwork is drawn fresh. Reference images set the style only; never copy one, and never bring in an outside font file.
+- No devil, demon or occult imagery in icons or art.
+- App buttons use Phosphor icons and custom dropdowns, never the browser's default dropdown.
+- Motion moves in steps (`stepRate`), and everything stays on the pixel grid. No smoothing or blur.
+- No paid services are used. ffmpeg must be installed.
