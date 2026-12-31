@@ -1,0 +1,43 @@
+// Web copy only: makes a clip inside the browser, with ffmpeg compiled for the web.
+import { renderFrame, renderStill, clipInfo, normalize } from '/src/engine.js';
+import { ffmpegArgs } from '/src/export-args.js';
+import createCore from '/vendor/ffmpeg/ffmpeg-core.js';
+
+let core;
+async function load() {
+  const at = (file) => new URL(`/vendor/ffmpeg/${file}`, import.meta.url).href;
+  // The core reads the address of its .wasm file from the part after the "#".
+  core = await createCore({ mainScriptUrlOrBlob: `${at('ffmpeg-core.js')}#${btoa(JSON.stringify({ wasmURL: at('ffmpeg-core.wasm') }))}` });
+}
+
+self.onmessage = async ({ data: { spec, format } }) => {
+  try {
+    if (!core) await load();
+    const s = normalize(spec);
+    // MP4 cannot be see-through, so a see-through clip goes out on green instead.
+    if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
+    const info = clipInfo(s);
+    const frames = format === 'still' ? 1 : info.frames;
+    const size = info.W * info.H * 4;
+    const raw = new Uint8Array(size * frames);
+    for (let f = 0; f < frames; f++) {
+      const px = format === 'still' ? renderStill(s) : renderFrame(s, f);
+      raw.set(new Uint8Array(px.buffer, px.byteOffset, size), f * size);
+    }
+    const log = [];
+    core.setLogger(({ message }) => log.push(message));
+    core.FS.writeFile('/in.raw', raw);
+    core.FS.mkdir('/out');
+    const code = core.exec(...ffmpegArgs(info, format, '/in.raw', format === 'png' ? '/out/%04d.png' : `/out/clip.${format === 'still' ? 'png' : format}`));
+    const files = core.FS.readdir('/out').filter((n) => !n.startsWith('.')).sort().map((name) => ({ name, data: core.FS.readFile(`/out/${name}`) }));
+    for (const { name } of files) core.FS.unlink(`/out/${name}`);
+    core.FS.rmdir('/out');
+    core.FS.unlink('/in.raw');
+    core.reset();
+    if (code !== 0 || !files.length) throw new Error(log.at(-1) || 'the clip could not be made');
+    self.postMessage({ files }, files.map((f) => f.data.buffer));
+  } catch (e) {
+    core = null;   // Start afresh next time; a failed run can leave files behind.
+    self.postMessage({ error: e?.message || String(e) });
+  }
+};

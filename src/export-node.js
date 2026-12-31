@@ -3,17 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { renderFrame, renderStill, clipInfo, normalize } from './engine.js';
-
-const FORMATS = {
-  // See-through background, drops straight onto a timeline.
-  mov: ['-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0'],
-  mp4: ['-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'],
-  png: ['-pix_fmt', 'rgba'],
-  // A looping picture for chats and posts; see-through pixels stay see-through.
-  gif: ['-loop', '0'],
-  // One PNG of the finished title, no motion.
-  still: ['-frames:v', '1', '-pix_fmt', 'rgba'],
-};
+import { FORMATS, ffmpegArgs, slugOf } from './export-args.js';
 
 export async function exportClip(spec, format = 'mov', outDir = 'exports', name) {
   if (!FORMATS[format]) throw new Error(`Unknown format "${format}". Use mov, mp4, gif, png or still.`);
@@ -22,7 +12,7 @@ export async function exportClip(spec, format = 'mov', outDir = 'exports', name)
   if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
   const info = clipInfo(s);
 
-  const slug = (name || `${s.text}-${s.font}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'clip';
+  const slug = slugOf(name || `${s.text}-${s.font}`) || 'clip';
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
   mkdirSync(outDir, { recursive: true });
   // A named clip keeps exactly that name; others get a time stamp.
@@ -35,17 +25,7 @@ export async function exportClip(spec, format = 'mov', outDir = 'exports', name)
     target = path.join(shown, '%04d.png');
   }
 
-  const plain = format === 'png' || format === 'gif' || format === 'still';
-  const colour = plain ? [] : ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'];
-  const matrix = plain ? '' : ':out_color_matrix=bt709';
-  const gif = format === 'gif' ? ',split[a][b];[a]palettegen=reserve_transparent=1[p];[b][p]paletteuse=dither=none:alpha_threshold=128' : '';
-  const args = [
-    '-y', '-loglevel', 'error',
-    '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${info.W}x${info.H}`, '-r', String(info.fps), '-i', '-',
-    '-vf', `scale=${info.width}:${info.height}:flags=neighbor${matrix}${gif}`,
-    ...FORMATS[format], ...colour, target,
-  ];
-  const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
+  const ff = spawn('ffmpeg', ffmpegArgs(info, format, '-', target), { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
   ff.stderr.on('data', (d) => { err += d; });
   const done = new Promise((resolve, reject) => {

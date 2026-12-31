@@ -8,5 +8,8 @@
   },
   "dependencies": {
     "@phosphor-icons/web": "^2.1.2"
+  },
+  "devDependencies": {
+    "@ffmpeg/core": "^0.13.0"
   }
 }

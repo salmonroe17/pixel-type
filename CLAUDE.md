@@ -26,6 +26,8 @@ An app for making animated pixel-art text (later icons, and picture-to-pixel vid
 - README pictures: `node scripts/comic.js` then `node scripts/shots.js` (needs Google Chrome and the app running). The app opens on a view or look with `?view=icons` or `?look=<name>`.
 - Render without the app: `node render.js '{"text":"HELLO","font":"quill"}' mov`. Formats: `mov` (ProRes 4444), `mp4`, `gif`, `png` (frames), `still` (one PNG). `bg` is `transparent` (default), `green` or a hex colour; a see-through `mp4` comes out on green. All settings are listed in `DEFAULTS` in `src/engine.js`.
 
+- Web copy, live at https://www.dezc.ca/apps/pixel-type/: `node scripts/build-web.js`, then copy `dist-web/` into the portfolio's `public/apps/pixel-type/`. It has no server: `app/web.js` answers the `/api/` calls in the browser and exports run ffmpeg there. It does not update by itself.
+
 ## After each change
 
 1. Run `npm run check` after touching any font or icon.
