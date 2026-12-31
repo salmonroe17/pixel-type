@@ -334,6 +334,13 @@ export function renderFrame(spec, frame, only) {
   return out;
 }
 
+// The layers worth exporting: leaves out one that would come out blank, such as
+// illustrations the text leaves no room for.
+export function visibleLayers(spec) {
+  const blank = (id) => { const px = renderStill(spec, id); for (let o = 3; o < px.length; o += 4) if (px[o]) return false; return true; };
+  return layersOf(spec).filter((id) => id === 'text' || !blank(id));
+}
+
 // A still of the text fully on screen, for thumbnails.
 export function renderStill(spec, only) {
   return renderFrame({ ...spec, timing: { in: 0, hold: 1, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' } }, 0, only);

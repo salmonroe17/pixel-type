@@ -1,6 +1,6 @@
 // Web copy only (scripts/build-web.js): there is no local server, so this answers the app's
 // "/api/" requests in the browser. Presets live in this browser; clips go to the visitor's downloads.
-import { normalize } from '/src/engine.js';
+import { normalize, visibleLayers, LAYERS } from '/src/engine.js';
 import { slugOf } from '/src/export-args.js';
 
 const KEY = 'pixel-type-presets';
@@ -8,11 +8,11 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; }
 const write = (list) => localStorage.setItem(KEY, JSON.stringify(list.sort((a, b) => a.id.localeCompare(b.id))));
 
 let worker;
-const render = (spec, format) => new Promise((resolve, reject) => {
+const render = (spec, format, only) => new Promise((resolve, reject) => {
   worker ??= new Worker(new URL('/app/web-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.files));
   worker.onerror = () => { worker = null; reject(new Error('the exporter could not start')); };
-  worker.postMessage({ spec, format });
+  worker.postMessage({ spec, format, only });
 });
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -54,8 +54,18 @@ function download(name, blob) {
 
 async function answer(url, method, body) {
   if (url.pathname === '/api/export') {
-    const files = await render(body.spec, body.format);
     const name = slugOf(`${body.spec.text}-${body.spec.font}`) || 'clip';
+    if (body.layers) {
+      // One file (or folder of frames) per layer, zipped together.
+      const layers = visibleLayers(body.spec), all = [];
+      for (const [i, layer] of LAYERS.entries()) {
+        if (!layers.includes(layer.id)) continue;
+        const part = `${i + 1}-${layer.id}`;
+        for (const f of await render(body.spec, body.format, layer.id)) all.push({ data: f.data, name: body.format === 'png' ? `${name}-layers/${part}/${f.name}` : `${name}-layers/${part}.${body.format}` });
+      }
+      return { layers, file: `your downloads as ${download(`${name}-layers.zip`, zip(all))}` };
+    }
+    const files = await render(body.spec, body.format);
     const saved = body.format === 'png'
       ? download(`${name}.zip`, zip(files.map((f) => ({ ...f, name: `${name}/${f.name}` }))))
       : download(`${name}.${body.format === 'still' ? 'png' : body.format}`, new Blob([files[0].data], { type: TYPES[body.format] }));

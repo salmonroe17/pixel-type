@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { renderFrame, renderStill, clipInfo, normalize, layersOf, LAYERS } from './engine.js';
+import { renderFrame, renderStill, clipInfo, normalize, visibleLayers, LAYERS } from './engine.js';
 import { FORMATS, ffmpegArgs, slugOf } from './export-args.js';
 
 // `only` exports one layer (see LAYERS in engine.js) in place of the whole clip.
@@ -56,9 +56,7 @@ export async function exportLayers(spec, format = 'mov', outDir = 'exports', nam
   const slug = (name || `${s.text}-${s.font}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'clip';
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
   const folder = path.join(outDir, name ? `${slug}-layers` : `${slug}-layers-${stamp}`);
-  // Leave out a layer that would come out blank, such as illustrations the text leaves no room for.
-  const blank = (id) => { const px = renderStill(s, id); for (let o = 3; o < px.length; o += 4) if (px[o]) return false; return true; };
-  const has = layersOf(s).filter((id) => id === 'text' || !blank(id)), files = [];
+  const has = visibleLayers(s), files = [];
   let last;
   for (const [i, layer] of LAYERS.entries()) {
     if (!has.includes(layer.id)) continue;
