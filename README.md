@@ -15,6 +15,7 @@ out with a see-through background, so there is nothing to cut out in your editor
 
 - **MOV** keeps the background see-through. **MP4** comes out on green, for green screen.
 - 24 fonts, 16 styles and 24 colour sets, plus 3D and isometric depth.
+- **Export as layers** saves the background, the illustrations and the text as three separate clips that line up when stacked.
 - Each title animates in, holds and animates out. You choose how, and for how long.
 - A scene can sit behind the words: 30 skies, 20 kinds of scenery and 22 moving effects.
 
@@ -99,6 +100,7 @@ node render.js '{"text":"GAME\nOVER","font":"brick","palette":"lava"}' mov
 - `--options` lists every font, style, colour set, scene, icon and look.
 - The formats are `mov`, `mp4`, `gif`, `png` (a folder of frames) and `still` (one picture).
 - Add `--out <folder>` to choose where the file goes.
+- Add `--layers` to save the background, illustrations and text as separate files.
 
 ## Good to know
 

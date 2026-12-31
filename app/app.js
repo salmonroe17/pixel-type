@@ -332,16 +332,16 @@ segmented($('pixel'), [3, 4, 5, 6, 8, 10, 12].map((n) => [n, String(n)]), () => 
 
 for (const b of document.querySelectorAll('.exports .btn')) {
   b.onclick = async () => {
-    const status = $('status');
+    const status = $(b.dataset.layers ? 'layer-status' : 'status');
     const all = document.querySelectorAll('.exports .btn');
     all.forEach((x) => { x.disabled = true; });
     status.className = 'status';
     status.textContent = 'Rendering…';
     try {
-      const res = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ spec: state, format: b.dataset.format }) });
+      const res = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ spec: state, format: b.dataset.format, layers: Boolean(b.dataset.layers) }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      status.textContent = `Saved to ${data.file}`;
+      status.textContent = data.layers ? `Saved ${data.layers.length} ${data.layers.length === 1 ? 'layer' : 'layers'} to ${data.file}` : `Saved to ${data.file}`;
     } catch (e) {
       status.className = 'status error';
       status.textContent = `Export failed: ${e.message}`;

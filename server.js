@@ -3,7 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exportClip } from './src/export-node.js';
+import { exportClip, exportLayers } from './src/export-node.js';
 import { listPresets, savePreset, deletePreset, exportAll } from './src/presets-node.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -23,9 +23,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/export') {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { spec, format } = JSON.parse(body);
-      const r = await exportClip(spec, format, path.join(ROOT, 'exports'));
+      const { spec, format, layers } = JSON.parse(body);
       res.writeHead(200, { 'content-type': 'application/json' });
+      if (layers) {
+        const r = await exportLayers(spec, format, path.join(ROOT, 'exports'));
+        return res.end(JSON.stringify({ file: path.relative(ROOT, r.folder), layers: r.layers }));
+      }
+      const r = await exportClip(spec, format, path.join(ROOT, 'exports'));
       return res.end(JSON.stringify({ ...r, file: path.relative(ROOT, r.file) }));
     }
     const json = (data) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };

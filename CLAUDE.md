@@ -22,7 +22,7 @@ An app for making animated pixel-art text (later icons, and picture-to-pixel vid
 - Check fonts, icons and pictures: `npm run check`. Add a folder path to also write a specimen image of each font there.
 - Compare many settings in one image: `node scripts/sheet.js out.png '[{"text":"A"},{"text":"B","font":"vogue"}]'`.
 - Presets from the command line: `node render.js --list`, `--preset <name> [format] ["New text"]`, `--all [format]`.
-- Looks from the command line: `node render.js --look "<name>" [format] ["New text"]`, `--random [seed] ...`, `--options` (lists every id), `--out <folder>`. The `pixel-type` skill in `~/.claude/skills` drives these from any chat, so keep them working.
+- Looks from the command line: `node render.js --look "<name>" [format] ["New text"]`, `--random [seed] ...`, `--options` (lists every id), `--out <folder>`, `--layers` (background, illustrations and text as separate files; `renderFrame`'s third argument draws one layer). The `pixel-type` skill in `~/.claude/skills` drives these from any chat, so keep them working.
 - README pictures: `node scripts/comic.js` then `node scripts/shots.js` (needs Google Chrome and the app running). The app opens on a view or look with `?view=icons` or `?look=<name>`.
 - Render without the app: `node render.js '{"text":"HELLO","font":"quill"}' mov`. Formats: `mov` (ProRes 4444), `mp4`, `gif`, `png` (frames), `still` (one PNG). `bg` is `transparent` (default), `green` or a hex colour; a see-through `mp4` comes out on green. All settings are listed in `DEFAULTS` in `src/engine.js`.
 

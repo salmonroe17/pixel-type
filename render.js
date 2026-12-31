@@ -7,23 +7,43 @@
 //   node render.js --look "Tower defence" gif "My words"
 //   node render.js --random 7 still "My words"
 //   node render.js --options
-// Add --out <folder> to any of them to choose where the file goes.
+// Add --out <folder> to any of them to choose where the file goes, and --layers to save
+// the background, illustrations and text as separate files.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exportClip } from './src/export-node.js';
+import { exportClip as exportWhole, exportLayers } from './src/export-node.js';
 
 import { getPreset, listPresets, exportAll } from './src/presets-node.js';
-import { DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
+import { normalize, clipInfo, textSize, FONTS, DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
 import { LOOKS, mixLook, seeded } from './src/looks.js';
 
 const args = process.argv.slice(2);
 let outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'exports');
 const at = args.indexOf('--out');
 if (at >= 0) outDir = path.resolve(args.splice(at, 2)[1]);
+// --layers saves the background, illustrations and text as separate files in one folder.
+const layered = args.includes('--layers');
+if (layered) args.splice(args.indexOf('--layers'), 1);
+const exportClip = async (spec, format, dir, name) => {
+  if (!layered) return exportWhole(spec, format, dir, name);
+  const r = await exportLayers(spec, format, dir, name);
+  return { ...r, file: `${r.folder}  [${r.layers.join(', ')}]` };
+};
 // A look's own small lines belong to its own words, so new words drop them.
 const clean = (t) => String(t).replace(/\\n|\n/g, ' ');
 const reword = (spec, text) => (text ? { ...spec, text: text.replace(/\\n/g, '\n'), kicker: '', sub: '' } : spec);
+// A look carries no size of its own, so size its words to the frame the way the app does.
+function fit(look) {
+  const s = normalize(look);
+  if (look.scale == null) s.scale = Math.max(1, Math.min(8, Math.round((30 * 6) / ((FONTS[s.font] || FONT_LIST[0]).height * s.pixel))));
+  const room = clipInfo(s);
+  const fits = () => { const t = textSize({ ...s, kicker: '', sub: '' }); return t.w * s.scale <= room.W - 12 && t.h * s.scale <= room.H * 0.8; };
+  while (s.scale > 1 && !fits()) s.scale--;
+  // Small lines need the title at size 2 or more to come out smaller than it, so use finer pixels.
+  if ((s.kicker || s.sub) && s.scale === 1 && s.pixel > 3) { s.pixel = 3; s.scale = 2; }
+  return s;
+}
 const report = (r) => console.log(`${r.file}  (${r.frames} frames, ${r.seconds.toFixed(1)}s)`);
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
 
@@ -51,12 +71,12 @@ DEFAULTS  ${JSON.stringify(DEFAULTS)}`);
   const [, name, format = 'mov', text] = args;
   const look = LOOKS.find((l) => l.name.toLowerCase() === String(name).toLowerCase());
   if (!look) { console.error(`No look called "${name}". Run --options to see them.`); process.exit(1); }
-  report(await exportClip(reword(look, text), format, outDir, `${clean(text || look.name)}-${stamp()}`));
+  report(await exportClip(fit(reword(look, text)), format, outDir, `${clean(text || look.name)}-${stamp()}`));
 } else if (args[0] === '--random') {
   const [, seed = Date.now() % 100000, format = 'mov', text] = args;
   const look = mixLook(seeded(Number(seed)));
   console.log(`seed ${seed}: ${JSON.stringify({ ...look, name: undefined })}`);
-  report(await exportClip(reword(look, text), format, outDir, `${clean(text || look.text)}-${stamp()}`));
+  report(await exportClip(fit(reword(look, text)), format, outDir, `${clean(text || look.text)}-${stamp()}`));
 } else if (args[0] === '--all') {
   const r = await exportAll(args[1] || 'mov');
   console.log(`${r.files.length} clips in ${r.folder}`);
@@ -80,6 +100,7 @@ DEFAULTS  ${JSON.stringify(DEFAULTS)}`);
   node render.js --all [format]
   node render.js --list      saved presets
   node render.js --options   every font, style, colour, scene and icon
-  Add --out <folder> to choose where the file goes.`);
+  Add --out <folder> to choose where the file goes.
+  Add --layers to save the background, illustrations and text as separate files.`);
   process.exit(1);
 }

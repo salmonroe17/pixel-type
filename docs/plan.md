@@ -77,6 +77,7 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D42 | Playground has 17 play modes (push, magnet, swirl, black hole, jelly, wind, scatter, melt, drop, explode, wave, stretch, lens, shake, glitch, paint, glow), picked in the editor's Play tab or an icon's Playground tab | 2026-12-31 |
 | D43 | Command line gained `gif` and `still` formats and `--look`, `--random`, `--options`, `--out`; a `pixel-type` skill uses them to make titles from any chat | 2026-12-31 |
 | D44 | README written with a code-drawn comic and real screenshots (`scripts/comic.js`, `scripts/shots.js`) | 2026-12-31 |
+| D45 | Layered export: background (sky, scenery, pattern, effects), illustrations (scattered icons and pictures) and text (words, small lines, the icon beside them) as separate full-size clips in one folder. Blank layers are left out. In the Output tab and `--layers` | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

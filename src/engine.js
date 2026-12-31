@@ -221,7 +221,22 @@ function isometric(c, view) {
   c.mask = m2; c.vrow = v2;
 }
 
-export function renderFrame(spec, frame) {
+// The three layers a clip can be split into, back to front.
+export const LAYERS = [
+  { id: 'background', name: 'Background' },      // sky, scenery, pattern and moving effects
+  { id: 'illustrations', name: 'Illustrations' }, // the icons and pictures scattered around the text
+  { id: 'text', name: 'Text' },                  // the words, their small lines and the icon beside them
+];
+// Which layers a clip has anything in.
+export function layersOf(spec) {
+  const s = normalize(spec);
+  const scene = (s.bg !== 'transparent') || (Array.isArray(s.fx) && s.fx.some((id) => FXS[id]));
+  const art = Array.isArray(s.decor) && s.decor.some((id) => typeof id === 'string' && (ICONS[id.split('@')[0]] || PICTURES[id]));
+  return LAYERS.filter((l) => l.id === 'text' || (l.id === 'background' ? scene : art)).map((l) => l.id);
+}
+
+// `only` draws a single layer (see LAYERS) on a see-through frame; stacked, the layers make the whole frame.
+export function renderFrame(spec, frame, only) {
   const s = normalize(spec);
   const { W, H } = clipInfo(s);
   const font = FONTS[s.font] || FONT_LIST[0];
@@ -272,11 +287,14 @@ export function renderFrame(spec, frame) {
 
   if (s.view === 'iso-up' || s.view === 'iso-down') isometric(c, s.view);
 
-  const out = new Uint8ClampedArray(W * H * 4);
+  let out = new Uint8ClampedArray(W * H * 4);
   const depth = Math.max(0, Math.round(s.depth));
   (TREATMENTS[s.treatment] || TREATMENT_LIST[0]).paint({ ...c, pal, out, depth, dir: DIRS[s.dir] || DIRS.dr });
   if (anim && anim.post) anim.post(out, W, H, p, c);
   if (phase === 'hold' && loop.post) loop.post(out, W, H, lt, c, pal, rgb);
+
+  if (only === 'text') return out;
+  if (only) out = new Uint8ClampedArray(W * H * 4);
 
   // Scattered icons sit behind the text: they pop in one by one, bob gently, and leave with it.
   const decor = (Array.isArray(s.decor) ? s.decor : []).filter((id) => typeof id === 'string' && (ICONS[id.split('@')[0]] || PICTURES[id])).slice(0, SLOTS.length);
@@ -287,7 +305,7 @@ export function renderFrame(spec, frame) {
     out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255;
   };
   const tints = [pal.fill, pal.fill2, pal.hi].map(rgb), dark = rgb(pal.shadow);
-  decor.forEach((id, k) => {
+  if (only !== 'background') decor.forEach((id, k) => {
     if (phase !== 'hold' && p <= (k + 0.5) / (decor.length + 1)) return;
     const pic = PICTURES[id] || (id.includes('@') ? iconArt(id) : null);   // pictures and coloured icon versions keep their own colours
     const ps = Math.max(1, Math.round(H / 90)) * (k % 3 === 2 ? 2 : 1), size = (pic ? pic.size : 12) * ps;
@@ -304,6 +322,8 @@ export function renderFrame(spec, frame) {
     }
   });
 
+  if (only === 'illustrations') return out;
+
   if (s.bg === 'green') for (let o = 0; o < out.length; o += 4) { if (!out[o + 3]) { out[o + 1] = 255; out[o + 3] = 255; } }
   const solid = s.bg !== 'transparent' && s.bg !== 'green';
   const bg = rgb(isHex(s.bg) ? s.bg : '#000000');
@@ -315,6 +335,6 @@ export function renderFrame(spec, frame) {
 }
 
 // A still of the text fully on screen, for thumbnails.
-export function renderStill(spec) {
-  return renderFrame({ ...spec, timing: { in: 0, hold: 1, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' } }, 0);
+export function renderStill(spec, only) {
+  return renderFrame({ ...spec, timing: { in: 0, hold: 1, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' } }, 0, only);
 }
