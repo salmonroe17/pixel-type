@@ -6,8 +6,6 @@ Tired of animating letters one at a time, then fighting to get the background of
 Pixel Type is an app for making animated pixel-art titles, and it runs on your own computer.
 Type your words, pick a look, and save a clip with a see-through background that drops straight onto your video.
 
-![A six-panel comic. Someone's video is almost done and just needs a title. They scroll through thousands of pixel fonts, animate the title one letter at a time, and then the background will not come off. Then they get Pixel Type: they type the words, pick a look, and it is done. The title drops onto the video with the background already gone, and now they want nine more titles.](docs/images/comic.png)
-
 ## <img src="docs/images/icons/clip.svg" width="32" align="absmiddle" alt=""> Makes a title you can drop onto a video
 
 Type the words and they appear as pixel art, already moving. Save the clip and it comes
