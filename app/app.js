@@ -2,6 +2,7 @@ import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTI
 import { shrinkGif, reduceGif, writeGif } from '/src/gif.js';
 import { GIPHY_HOME, GIPHY_MORE, giphySmall } from '/src/giphy.js';
 import { drawShot, CINE_W, CINE_H, CINE_FPS, CINE_DEFAULTS, CINE_MOODS } from '/src/cinema.js';
+import { drawRain, RAIN_DEFAULTS, RAIN_GRADES } from '/src/cinema-rain.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -445,7 +446,7 @@ function showView(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
   for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
   // Pixel Gif is its own small app: its own name and tabs in the top bar.
-  $('views').hidden = name === 'gif' || name === 'cinema'; $('gif-views').hidden = name !== 'gif'; brandShown = -1;
+  $('views').hidden = name === 'gif' || name === 'cinema'; $('gif-views').hidden = name !== 'gif'; $('cine-views').hidden = name !== 'cinema'; brandShown = -1;
   $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : name === 'cinema' ? 'Pixel Cinema' : 'Pixel Type, open the gallery');
   localStorage.setItem('pixel-type-view', name);
   $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
@@ -1590,42 +1591,64 @@ function buildGif() {
 buildGif();
 buildGiphy();
 
-// ---------- Pixel Cinema: one shot, with a slider on every light, shadow and effect ----------
-const CINE_KEY = 'pixel-type-cinema';
-const cine = { ...CINE_DEFAULTS, ...JSON.parse(localStorage.getItem(CINE_KEY) || '{}') };
-const CINE_ICONS = { golden: 'ph-sun-horizon', dawn: 'ph-cloud-sun', dusk: 'ph-cloud-moon', night: 'ph-moon-stars' };
-const CINE_GROUPS = [
-  ['Light', [['sun', 'Sun'], ['height', 'Height'], ['glow', 'Glow'], ['rim', 'Rim light'], ['rays', 'Rays']]],
-  ['Shadow', [['shadow', 'Shadows'], ['vignette', 'Corners']]],
-  ['Scene', [['haze', 'Haze'], ['clouds', 'Clouds'], ['wind', 'Wind'], ['flowers', 'Flowers'], ['foreground', 'Close up'], ['pollen', 'Pollen'], ['birds', 'Birds']]],
-  ['Camera', [['drift', 'Drift'], ['bars', 'Bars'], ['fringe', 'Fringe'], ['grain', 'Grain'], ['tones', 'Colours', 4, 32]]],
+// ---------- Pixel Cinema: film shots, each with a slider on every light, shadow and effect ----------
+const FILM = [['drift', 'Drift'], ['bars', 'Bars'], ['fringe', 'Fringe'], ['grain', 'Grain'], ['tones', 'Colours', 4, 32]];
+const CINE_SHOTS = [
+  { id: 'field', name: 'Flower field', icon: 'ph-flower', draw: drawShot, defaults: CINE_DEFAULTS, key: 'pixel-type-cinema',
+    pick: ['mood', 'Time', CINE_MOODS, { golden: 'ph-sun-horizon', dawn: 'ph-cloud-sun', dusk: 'ph-cloud-moon', night: 'ph-moon-stars' }],
+    groups: [
+      ['Light', [['sun', 'Sun'], ['height', 'Height'], ['glow', 'Glow'], ['rim', 'Rim light'], ['rays', 'Rays']]],
+      ['Shadow', [['shadow', 'Shadows'], ['vignette', 'Corners']]],
+      ['Scene', [['haze', 'Haze'], ['clouds', 'Clouds'], ['wind', 'Wind'], ['flowers', 'Flowers'], ['foreground', 'Close up'], ['pollen', 'Pollen'], ['birds', 'Birds']]],
+      ['Camera', FILM],
+    ] },
+  { id: 'rain', name: 'Rain fight', icon: 'ph-cloud-lightning', draw: drawRain, defaults: RAIN_DEFAULTS, key: 'pixel-type-cinema-rain',
+    pick: ['grade', 'Grade', RAIN_GRADES, { teal: 'ph-drop', steel: 'ph-snowflake', violet: 'ph-moon', amber: 'ph-lamp' }],
+    groups: [
+      ['Light', [['lamps', 'Lamps'], ['lightning', 'Lightning'], ['flash', 'Flash'], ['rim', 'Rim light']]],
+      ['Shadow', [['shadow', 'Shadows'], ['vignette', 'Corners']]],
+      ['Scene', [['rain', 'Rain'], ['wind', 'Wind'], ['splash', 'Splashes'], ['mist', 'Mist'], ['puddles', 'Puddles'], ['pace', 'Pace']]],
+      ['Camera', [['shake', 'Shake'], ...FILM]],
+    ] },
 ];
-let cineFrame = -1;
+let cineShot = CINE_SHOTS.find((s) => s.id === localStorage.getItem('pixel-type-cinema-shot')) || CINE_SHOTS[0], cineFrame = -1;
 function cineStep(now) {
   const f = Math.floor((now / 1000) * CINE_FPS);
   if (f === cineFrame) return;
   cineFrame = f;
-  draw($('cine-canvas'), drawShot(f / CINE_FPS, cine), CINE_W, CINE_H);
+  draw($('cine-canvas'), cineShot.draw(f / CINE_FPS, cineShot.set), CINE_W, CINE_H);
 }
 function buildCinema() {
-  const keep = () => { localStorage.setItem(CINE_KEY, JSON.stringify(cine)); };
-  const time = el('div', { className: 'seg', role: 'group' });
-  segmented(time, CINE_MOODS.map((m) => [m.id, m.name, CINE_ICONS[m.id]]), () => cine.mood, (v) => { cine.mood = v; keep(); for (const r of refreshers) r(); });
-  const groups = CINE_GROUPS.map(([title, sliders], n) => {
-    const rows = [el('div', { className: 'cine-h', textContent: title })];
-    if (!n) rows.push(el('div', { className: 'row' }, el('label', { textContent: 'Time' }), time));
-    for (const [key, label, min, max] of sliders) {
-      const whole = min != null, input = el('input', { type: 'range', id: `cine-${key}`, min: whole ? min : 0, max: whole ? max : 100, step: 1 }), out = el('output');
-      const show = () => { out.textContent = input.value; };
-      input.value = whole ? cine[key] : Math.round(cine[key] * 100); show();
-      input.oninput = () => { cine[key] = whole ? +input.value : +input.value / 100; show(); keep(); };
-      const lab = el('label', { textContent: label }); lab.htmlFor = input.id;
-      rows.push(el('div', { className: 'row' }, lab, input, out));
-    }
-    return el('div', { className: 'cine-group' }, ...rows);
-  });
-  $('cine-side').replaceChildren(...groups);
+  for (const shot of CINE_SHOTS) {
+    const set = shot.set = { ...shot.defaults, ...JSON.parse(localStorage.getItem(shot.key) || '{}') }, keep = () => { localStorage.setItem(shot.key, JSON.stringify(set)); };
+    const [pickKey, pickLabel, options, icons] = shot.pick, seg = el('div', { className: 'seg', role: 'group' });
+    segmented(seg, options.map((m) => [m.id, m.name, icons[m.id]]), () => set[pickKey], (v) => { set[pickKey] = v; keep(); for (const r of refreshers) r(); });
+    const groups = shot.groups.map(([title, sliders], n) => {
+      const rows = [el('div', { className: 'cine-h', textContent: title })];
+      if (!n) rows.push(el('div', { className: 'row' }, el('label', { textContent: pickLabel }), seg));
+      for (const [key, label, min, max] of sliders) {
+        const whole = min != null, input = el('input', { type: 'range', id: `cine-${shot.id}-${key}`, min: whole ? min : 0, max: whole ? max : 100, step: 1 }), out = el('output');
+        const show = () => { out.textContent = input.value; };
+        input.value = whole ? set[key] : Math.round(set[key] * 100); show();
+        input.oninput = () => { set[key] = whole ? +input.value : +input.value / 100; show(); keep(); };
+        const lab = el('label', { textContent: label }); lab.htmlFor = input.id;
+        rows.push(el('div', { className: 'row' }, lab, input, out));
+      }
+      return el('div', { className: 'cine-group' }, ...rows);
+    });
+    shot.side = el('div', { className: 'detail-side cine-side' }, ...groups);
+    shot.tab = el('button', { type: 'button', title: shot.name }, el('i', { className: `ph ${shot.icon}` }));
+    shot.tab.setAttribute('aria-label', shot.name);
+    shot.tab.onclick = () => { cineShot = shot; localStorage.setItem('pixel-type-cinema-shot', shot.id); showCineShot(); };
+  }
+  $('cine-sides').replaceChildren(...CINE_SHOTS.map((s) => s.side));
+  $('cine-views').replaceChildren(...CINE_SHOTS.map((s) => s.tab));
   for (const r of refreshers) r();
   $('foot-cine').onclick = () => showView('cinema');
+  showCineShot();
+}
+function showCineShot() {
+  for (const s of CINE_SHOTS) { s.side.hidden = s !== cineShot; s.tab.setAttribute('aria-current', String(s === cineShot)); }
+  cineFrame = -1;
 }
 buildCinema();

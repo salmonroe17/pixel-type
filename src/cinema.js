@@ -22,6 +22,9 @@ function noise(x, y) {
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1, y * 2.1) * 0.3 + noise(x * 4.3, y * 4.3) * 0.15;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
 
+// Shared with the other shots (src/cinema-rain.js).
+export const cineTools = { hex, mix, clamp, hash, noise, fbm, BAYER };
+
 // Times of day. Each is a sky, the colour of distance (haze), of shadow and of the light's edge,
 // and how much light there is on things (ambient).
 const stops = (...s) => s.map(([at, c]) => [at, hex(c)]);
@@ -188,7 +191,7 @@ export function drawShot(t, settings = {}) {
   }
 
   // 9. The lighting pass: shadows, time of day, light rays, glow, corners, then the film look
-  const stepSize = 255 / (Math.max(2, o.tones) - 1), bar = Math.round(o.bars * 26);
+  const stepSize = 255 / (Math.max(2, o.tones) - 1);
   const RAYS = 720, rayOn = new Uint8Array(RAYS);
   if (o.rays > 0) for (let a = 0; a < RAYS; a++) rayOn[a] = noise((a / RAYS) * Math.PI * 2 * 7 + ts * 0.05, 3.7) > 0.56 ? 1 : 0;
   const groundAt = new Float32Array(W); for (let x = 0; x < W; x++) groundAt[x] = ground(x);
@@ -221,7 +224,13 @@ export function drawShot(t, settings = {}) {
     data[p + 1] = Math.round(clamp(g * dim + add, 0, 255) / stepSize) * stepSize;
     data[p + 2] = Math.round(clamp(b * dim + add, 0, 255) / stepSize) * stepSize;
   }
-  // colour fringe toward the edges, like an old lens: red slides out, blue slides in
+  cineLens(data, o);
+  return data;
+}
+
+// The last touches every shot shares: colour fringe toward the edges, like an old lens (red
+// slides out, blue slides in), then cinema bars.
+export function cineLens(data, o) {
   if (o.fringe > 0) {
     const src = data.slice();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -231,7 +240,6 @@ export function drawShot(t, settings = {}) {
       data[p] = src[(y * W + xr) * 4]; data[p + 2] = src[(y * W + xb) * 4 + 2];
     }
   }
-  // cinema bars
+  const bar = Math.round(o.bars * 26);
   for (let y = 0; y < bar; y++) for (let x = 0; x < W; x++) for (const yy of [y, H - 1 - y]) { const p = (yy * W + x) * 4; data[p] = data[p + 1] = data[p + 2] = 0; }
-  return data;
 }

@@ -16,7 +16,10 @@ export const BODIES = [{ id: 'man', name: 'Man' }, { id: 'woman', name: 'Woman' 
 export const HAIRS = [['short', 'Short'], ['spiky', 'Spiky'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['bun', 'Bun'], ['mohawk', 'Mohawk'], ['afro', 'Afro'], ['cap', 'Cap'], ['bald', 'Bald']].map(([id, name]) => ({ id, name }));
 export const OUTFITS = [['tee', 'Tee and jeans'], ['hoodie', 'Hoodie'], ['dress', 'Dress'], ['suit', 'Suit'], ['armor', 'Armour'], ['gi', 'Fighter'], ['shorts', 'Shorts']].map(([id, name]) => ({ id, name }));
 export const MOVES = [['idle', 'Idle'], ['walk', 'Walk'], ['run', 'Run'], ['jump', 'Jump'], ['punch', 'Punch'], ['kick', 'Kick'], ['attack', 'Sword'], ['hurt', 'Hit'], ['cheer', 'Cheer'], ['zoom', 'Zoom in']].map(([id, name]) => ({ id, name }));
-export const MOVE_SECONDS = { idle: 1.2, walk: 0.9, run: 0.55, jump: 1, punch: 0.7, kick: 0.8, attack: 0.8, hurt: 0.8, cheer: 0.7, zoom: 2.2 };
+export const MOVE_SECONDS = { idle: 1.2, walk: 0.9, run: 0.55, jump: 1, punch: 0.7, kick: 0.8, attack: 0.8, hurt: 0.8, cheer: 0.7, zoom: 2.2,
+  guard: 0.8, block: 0.6, dodge: 0.7, uppercut: 0.7, spinkick: 0.8, flip: 0.9, backflip: 0.9, knockdown: 0.9, down: 1.6, getup: 1.3, stagger: 0.9, tired: 1.3, kneel: 1.5 };
+// Fight moves, used by Pixel Cinema's fight scene (not listed in MOVES, so the Characters tab does not show them):
+// guard, block, dodge, uppercut, spinkick, flip, backflip, knockdown, down, getup, stagger, tired, kneel.
 
 export const VIEWS = [{ id: 'side', name: 'Side' }, { id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }];
 export const BODY_W = 64, BODY_H = 60;
@@ -76,6 +79,50 @@ function pose(move, t) {
     P.lean = 2 - 24 * hit; P.x = -5 * hit; P.sF = 8 - 70 * hit; P.sB = -8 - 90 * hit; P.eF = P.eB = 12 + 30 * hit;
     P.hF = 6 + 18 * hit; P.kF = 4 + 30 * hit; P.hB = -6 - 10 * hit; P.kB = 4 + 20 * hit;
     P.flash = t < 0.3 && Math.floor(t * 20) % 2 === 0;
+  } else if (move === 'guard') {        // fighting stance, bouncing on the toes
+    P.lean = 8; P.hF = 22; P.kF = 20; P.hB = -20; P.kB = 10; P.sF = 50; P.eF = 95 + s * 6; P.sB = 20; P.eB = 120; P.bob = s > 0 ? 1 : 0;
+  } else if (move === 'block') {        // forearms up, rocked back by the blow
+    const up = ease(span(t, 0, 0.15)), jolt = ease(span(t, 0.3, 0.4)) - ease(span(t, 0.4, 0.75));
+    P.lean = 6 - 10 * jolt; P.x = -3 * jolt; P.hF = 26; P.kF = 30; P.hB = -24; P.kB = 14;
+    P.sF = lerp(50, 88, up); P.eF = lerp(95, 128, up); P.sB = lerp(20, 76, up); P.eB = 126;
+  } else if (move === 'dodge') {        // ducking under
+    const d = ease(span(t, 0, 0.25)) - ease(span(t, 0.65, 1));
+    P.lean = 8 + 38 * d; P.hF = 22 + 38 * d; P.kF = 20 + 76 * d; P.hB = -20 + 30 * d; P.kB = 10 + 82 * d;
+    P.sF = 50 + 10 * d; P.eF = 95 + 20 * d; P.sB = 20 + 30 * d; P.eB = 120; P.nod = 2 * d;
+  } else if (move === 'uppercut') {     // sink, then drive the fist up
+    const wind = ease(span(t, 0, 0.3)), hit = ease(span(t, 0.3, 0.45)), back = ease(span(t, 0.7, 1)), out = hit - back, low = wind * (1 - hit);
+    P.lean = 8 + 20 * low - 14 * out; P.hF = 22 + 30 * low; P.kF = 20 + 70 * low; P.hB = -20 + 10 * low; P.kB = 10 + 60 * low;
+    P.sF = lerp(lerp(50, -20, wind), 165, out); P.eF = lerp(lerp(95, 110, wind), 15, out); P.sB = 30; P.eB = 115; P.air = out * 5; P.x = out * 3;
+    if (t > 0.32 && t < 0.55) P.burst = 'fist';
+  } else if (move === 'spinkick') {     // a high kick with the body thrown back
+    const wind = ease(span(t, 0, 0.3)), hit = ease(span(t, 0.3, 0.42)), back = ease(span(t, 0.65, 0.95)), out = hit - back;
+    P.lean = 4 - 26 * out; P.hF = lerp(lerp(10, 55, wind), 118, hit) * (1 - back) + 10 * back; P.kF = lerp(lerp(10, 100, wind), 0, hit) * (1 - back) + 10 * back;
+    P.hB = -6; P.kB = 14; P.sF = 40 - 20 * out; P.eF = 90; P.sB = -50 * out; P.eB = 70; P.air = out * 3;
+    if (t > 0.34 && t < 0.56) P.burst = 'foot';
+  } else if (move === 'flip' || move === 'backflip') {   // a somersault in the air; the forward one ends in a kick
+    const fwd = move === 'flip', tuck = Math.sin(Math.PI * span(t, 0.15, 0.8)), strike = fwd && t > 0.78 && t < 0.96;
+    P.spin = (fwd ? 360 : -360) * ease(span(t, 0.12, 0.85)); P.lift = Math.sin(Math.PI * span(t, 0.08, 0.92)) * (fwd ? 19 : 16);
+    P.hF = strike ? 82 : 20 + 70 * tuck; P.kF = strike ? 6 : 20 + 100 * tuck; P.hB = -10 + 70 * tuck; P.kB = 10 + 100 * tuck;
+    P.sF = 40 + 40 * tuck; P.eF = 90; P.sB = 20 + 40 * tuck; P.eB = 100; P.lean = 6 + 10 * tuck;
+    if (strike) P.burst = 'foot';
+  } else if (move === 'knockdown') {    // thrown off the feet, landing flat on the back
+    const fly = span(t, 0, 0.55), still = ease(span(t, 0.5, 0.85));
+    P.spin = -90 * ease(span(t, 0.05, 0.5)); P.lift = t < 0.55 ? Math.sin(Math.PI * fly) * 9 : Math.sin(Math.PI * span(t, 0.55, 0.78)) * 2;
+    P.sF = lerp(115, 10, still); P.eF = lerp(30, 10, still); P.sB = lerp(80, -5, still); P.eB = lerp(40, 10, still);
+    P.hF = lerp(55, 12, still); P.kF = lerp(30, 18, still); P.hB = lerp(20, 0, still); P.kB = lerp(45, 5, still); P.lean = 0;
+  } else if (move === 'down') {         // lying there, chest heaving
+    P.spin = -90; P.lift = 0; P.lean = 0; P.sF = 10 + s * 4; P.eF = 10; P.sB = -5; P.eB = 10; P.hF = 12 + s * 3; P.kF = 18 + s * 4; P.hB = 0; P.kB = 5;
+  } else if (move === 'getup') {        // rolling up to sit, then pushing up to the feet
+    const sit = ease(span(t, 0, 0.42)), rise = ease(span(t, 0.42, 1));
+    P.spin = lerp(lerp(-90, -32, sit), 0, rise); P.lift = 0; P.lean = 22 * sit * (1 - rise) + 8 * rise;
+    P.hF = lerp(lerp(12, 82, sit), 22, rise); P.kF = lerp(lerp(18, 112, sit), 20, rise); P.hB = lerp(lerp(0, 70, sit), -20, rise); P.kB = lerp(lerp(5, 110, sit), 10, rise);
+    P.sF = lerp(lerp(10, -40, sit), 50, rise); P.eF = lerp(10, 95, rise); P.sB = lerp(-30 * sit, 20, rise); P.eB = lerp(20, 120, rise);
+  } else if (move === 'stagger') {      // reeling, off balance
+    P.lean = -14 + s * 13; P.x = -2 + s * 3; P.hF = 12 + s * 16; P.kF = 18 + Math.max(0, s) * 20; P.hB = -16 + s * 14; P.kB = 14 + Math.max(0, -s) * 24; P.sF = -20 + s * 40; P.eF = 40; P.sB = -50 + s * 20; P.eB = 50; P.nod = -2 + s * 2;
+  } else if (move === 'tired') {        // bent over, hands to the knees, heaving
+    P.lean = 36 + s * 4; P.hF = 28; P.kF = 46; P.hB = -8; P.kB = 34; P.sF = 4; P.eF = 6; P.sB = -4; P.eB = 6; P.nod = 3 + s; P.bob = s > 0 ? 1 : 0;
+  } else if (move === 'kneel') {        // down on one knee, spent
+    P.lean = 24 + s * 3; P.hF = 85; P.kF = 95; P.hB = -5; P.kB = 100; P.sF = 10; P.eF = 10; P.sB = -10; P.eB = 15; P.nod = 3;
   } else if (move === 'cheer') {
     P.sF = 138 + s * 14; P.sB = -138 - s * 14; P.eF = P.eB = 14; P.air = Math.abs(s) * 4; P.kF = P.kB = 10 * (1 - Math.abs(s)); P.hF = 8; P.hB = -8;
   }
@@ -83,7 +130,9 @@ function pose(move, t) {
 }
 
 // Draws one frame of a body character. t runs 0 to 1 through the move.
-export function drawBody(ch, move = 'idle', t = 0, view = 'side') {
+// `opts.plain` leaves out the move's own sparks, dust and white flash (a scene that adds its own);
+// `opts.weary` (0 to 1) slumps the figure: more lean, a hanging head, lower hands.
+export function drawBody(ch, move = 'idle', t = 0, view = 'side', opts = {}) {
   const W = BODY_W, H = BODY_H, data = new Uint8ClampedArray(W * H * 4);
   const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; };
   const box = (x, y, w, h, c) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c); };
@@ -97,6 +146,8 @@ export function drawBody(ch, move = 'idle', t = 0, view = 'side') {
   const outfit = robot ? 'robot' : ch.outfit || 'tee';
   const longSleeve = ['hoodie', 'suit', 'armor', 'gi'].includes(outfit), bareLeg = outfit === 'dress' || outfit === 'shorts';
   const P = pose(move, t);
+  if (opts.plain) { P.burst = null; P.flash = false; }
+  if (opts.weary && !P.spin && move !== 'tired' && move !== 'kneel') { const w = opts.weary; P.lean += 9 * w; P.nod = (P.nod || 0) + 2 * w; if (move === 'guard' || move === 'walk') { P.sF -= 22 * w; P.sB -= 14 * w; } }
   const thigh = 7, shin = 7, torso = woman ? 11 : 12, arm = 6, fore = 6, legW = 3, armW = woman ? 2 : 3, torsoW = robot ? 8 : woman ? 6 : 7;
 
   // Work the skeleton out with the hip at the origin, then stand it on the ground.
@@ -199,7 +250,7 @@ export function drawBody(ch, move = 'idle', t = 0, view = 'side') {
   drawArm(AB, true);
   drawLeg(LB, true);
   // Hair that hangs behind the body.
-  const hx0 = Math.round(sh[0] + Math.sin(rad(P.lean)) * 3 - 4), hy0 = Math.round(sh[1] - 11);
+  const hx0 = Math.round(sh[0] + Math.sin(rad(P.lean)) * 3 - 4 + (P.nod || 0)), hy0 = Math.round(sh[1] - 11 + (P.nod || 0) * 0.6);
   const swing = Math.round(-P.lean / 8 - P.x);
   if (!robot && ch.hair === 'long') box(hx0 - 2 + swing, hy0 + 2, 4, 14, dark(hair));
   if (!robot && ch.hair === 'ponytail') { line(hx0, hy0 + 3, hx0 - 3 + swing, hy0 + 6, 2, hair); line(hx0 - 3 + swing, hy0 + 6, hx0 - 4 + swing * 2, hy0 + 11, 2, dark(hair)); }
@@ -247,10 +298,25 @@ export function drawBody(ch, move = 'idle', t = 0, view = 'side') {
     const at = P.burst === 'fist' ? AF.hand : [hx + LF.foot[0], hy + LF.foot[1]], bx = at[0] + 5, by = at[1];
     for (let a = 0; a < 360; a += 45) { const r0 = 2, r1 = a % 90 ? 4 : 6; line(bx + Math.cos(rad(a)) * r0, by + Math.sin(rad(a)) * r0, bx + Math.cos(rad(a)) * r1, by + Math.sin(rad(a)) * r1, 1, a % 90 ? spark : white); }
   }
-  if ((move === 'run') && Math.abs(Math.sin(t * Math.PI * 2)) > 0.9) { box(hx - 9, GROUND - 2, 2, 1, white); box(hx - 12, GROUND - 3, 2, 2, tone(white, 0.8)); }
+  if ((move === 'run') && !opts.plain && Math.abs(Math.sin(t * Math.PI * 2)) > 0.9) { box(hx - 9, GROUND - 2, 2, 1, white); box(hx - 12, GROUND - 3, 2, 2, tone(white, 0.8)); }
   }
   outline(data, W, H);
   if (P.flash) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; }
+  if (P.spin !== undefined) {
+    // Turn the whole figure about its hip (positive is forwards), then set its lowest point on
+    // the ground, or `lift` above it. Used for flips and for lying down.
+    const src = data.slice(), a = rad(P.spin), ca = Math.cos(a), sa = Math.sin(a);
+    let lowest = -99;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src[(y * W + x) * 4 + 3]) lowest = Math.max(lowest, (x - hx) * sa + (y - hy) * ca);
+    const dy = GROUND - (P.lift || 0) - Math.round(lowest) - hy;
+    data.fill(0);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const rx = x - hx, ry = y - hy - dy, sx = Math.round(hx + rx * ca + ry * sa), sy = Math.round(hy - rx * sa + ry * ca);
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      const i = (sy * W + sx) * 4, o = (y * W + x) * 4;
+      if (src[i + 3]) { data[o] = src[i]; data[o + 1] = src[i + 1]; data[o + 2] = src[i + 2]; data[o + 3] = 255; }
+    }
+  }
   if (P.zoom > 1.01) {
     const src = data.slice(), z = P.zoom, ax = HIP_X + 2, ay = GROUND - 26 - (z - 1) * 3;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

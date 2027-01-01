@@ -106,6 +106,8 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D71 | The tabs at the top right of Pixel Type and Pixel Gif are icon-only buttons; the name shows on hover. | 2027-01-01 |
 | D72 | Pixel Cinema, a third app behind a footer link: a first test shot in the style of pixel-art films, drawn in 2D layers with a lighting pass (time of day, sun position, glow, rim light, rays, cast and cloud shadows, haze, wind, grain, colour fringe, cinema bars, colour count), each on a slider. One shot only; no export yet. | 2027-01-01 |
 | D73 | The three app names at the top left share one build: 12-pixel capitals, an icon on the left, the raised arcade style, a gentle loop, and the same position in the bar. Pixel Type is turquoise Bubble with a keyboard, Pixel Gif pink Doodle with a play arrow, Pixel Cinema gold Quill with a clapperboard. Pixel Cinema has no top-right tabs while it holds a single shot. | 2027-01-01 |
+| D74 | Pixel Cinema's second shot: a fight in the rain at night. Two characters trade blows on a loop in a back lot lit by strip lamps, with wet-ground reflections, three depths of rain, splashes, mist and lightning that turns the fighters into silhouettes. Own sliders (lamps, lightning, flash, rain, wind, splashes, mist, puddles, pace, camera shake) and four colour grades. The top right of Pixel Cinema now has one icon button per shot. | 2027-01-01 |
+| D75 | The rain fight is a full half-minute scene, not a few punches. Thirteen fight moves were added to the characters (guard, block, dodge, uppercut, high kick, forward and back flip, knockdown, lying, getting up, stagger, tired, kneeling); flips and falls turn the whole figure about its hip. The fight is a list of 31 beats with three acts: testing each other, a fast exchange ending in a knockdown, and a worn-out finish with a last flip kick. Blows have weight (light, heavy, blocked): the one hit goes white for two frames and slides back, with sparks, spray and camera shake sized to the blow; heavy blows call lightning; bodies landing throw up water. Fighters slump more as it goes on and breathe mist when winded. The new moves are not shown in the Characters tab. |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan
@@ -158,6 +160,10 @@ Engine, three hand-placed fonts (Brick, Quill, Wire), live preview, export to `.
 Drop in an image, reduce it to a pixel grid and a limited palette, then animate it with the same library.
 
 **Done when:** a photo becomes a pixel clip with a see-through or green background.
+
+### Later: Pixel World (idea, not started)
+
+Raised 2027-01-01, for the future, nothing decided. Pixel Cinema could grow from one shot into whole scenes and films, including scenes built from reference photos. A project system would then tie Pixel Type, Pixel Gif and Pixel Cinema together in one app, possibly named Pixel World.
 
 ## Not doing
 
