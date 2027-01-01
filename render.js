@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { exportClip as exportWhole, exportLayers } from './src/export-node.js';
 
 import { getPreset, listPresets, exportAll } from './src/presets-node.js';
-import { normalize, clipInfo, textSize, FONTS, DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
+import { normalize, clipInfo, textSize, FONTS, DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENE_INS, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
 import { LOOKS, mixLook, seeded } from './src/looks.js';
 
 const args = process.argv.slice(2);
@@ -58,6 +58,7 @@ PALETTES  ${ids(PALETTE_LIST)}
 ANIM IN AND OUT  ${ids(IN_LIST)}
 ANIM LOOP  ${ids(LOOP_LIST)}
 SKIES  ${ids(SKY_LIST)}
+SCENERY ENTRANCE (sceneIn)  ${ids(SCENE_INS)}
 SCENERY  ${ids(SCENERY_LIST)}
 FX (up to 3)  ${ids(FX_LIST)}
 BACKDROPS  ${ids(BACKDROP_LIST)}

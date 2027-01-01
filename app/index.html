@@ -15,6 +15,7 @@
       <button data-go="gallery"><i class="ph ph-squares-four"></i>Gallery</button>
       <button data-go="editor"><i class="ph ph-sliders-horizontal"></i>Editor</button>
       <button data-go="icons"><i class="ph ph-shapes"></i>Icons</button>
+      <button data-go="illustrations"><i class="ph ph-image"></i>Illustration</button>
       <button data-go="saved"><i class="ph ph-heart"></i>Saved</button>
     </nav>
   </header>
@@ -40,8 +41,47 @@
       <input type="text" id="mytext" class="plain" maxlength="40" placeholder="Your text" spellcheck="false" autocomplete="off" aria-label="Your text">
       <button class="btn primary" id="mytext-save"><i class="ph ph-floppy-disk"></i><span>Save</span></button>
     </div>
+    <div class="filters" id="sub-saved" role="group" hidden></div>
     <div class="masonry" id="gallery"></div>
     <button class="btn" id="more"><i class="ph ph-caret-down"></i><span>View more</span></button>
+  </div>
+
+  <div class="view icons-view" data-view="illustrations">
+    <div class="filters" id="art-tabs" role="group"></div>
+    <div id="art-lib">
+    <div class="filters" id="art-filters" role="group"></div>
+    <div class="art-tools"><label>Entrance</label><div class="seg" id="art-in" role="group"></div></div>
+    <div class="masonry" id="art-grid"></div>
+    </div>
+    <div id="art-chars" hidden>
+      <div class="icon-detail">
+        <div class="detail-stage char-stage"><canvas id="char-canvas" class="pix"></canvas></div>
+        <div class="detail-side">
+          <div class="row"><label>Body</label><div class="seg" id="char-body" role="group"></div></div>
+          <div class="row"><label>Move</label><div class="dd" id="char-move"></div></div>
+          <div class="row"><label>Hair</label><div class="dd" id="char-hair"></div></div>
+          <div class="row"><label>Outfit</label><div class="dd" id="char-outfit"></div></div>
+          <div class="row"><label>Skin</label><div class="picks" id="char-skin"></div></div>
+          <div class="row"><label>Hair colour</label><div class="picks" id="char-haircol"></div></div>
+          <div class="row"><label>Top</label><div class="picks" id="char-top"></div></div>
+          <div class="row"><label>Bottom</label><div class="picks" id="char-bottom"></div></div>
+        </div>
+      </div>
+      <div class="char-grid" id="char-grid"></div>
+    </div>
+    <div id="art-talk" hidden>
+      <div class="icon-detail">
+        <div class="detail-stage talk-stage">
+          <canvas id="talk-canvas" class="pix"></canvas>
+          <div class="talk-box"><div class="talk-name" id="talk-name"></div><div class="talk-line" id="talk-line"></div></div>
+        </div>
+        <div class="detail-side">
+          <div class="row"><label>Line</label><input type="text" id="talk-text" maxlength="90"></div>
+          <div class="row"><label>Reaction</label><div class="dd" id="talk-react"></div></div>
+          <div class="char-grid faces" id="talk-cast"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="view icons-view" data-view="icons">
@@ -54,6 +94,7 @@
         <div class="detail-head">
           <button class="icon-btn" id="detail-back" aria-label="Back to all icons"><i class="ph ph-arrow-left"></i></button>
           <h2 id="detail-name"></h2>
+          <span id="detail-fav"></span>
         </div>
         <div class="detail-stage" id="detail-still"><canvas id="detail-canvas" width="16" height="16"></canvas></div>
         <div class="stage" id="icon-play-stage" hidden><canvas id="icon-play-canvas" width="160" height="90"></canvas></div>
@@ -138,6 +179,7 @@
       </section>
       <section>
         <h2>Scenery <span id="scenery-name"></span></h2>
+        <div class="row"><label>Entrance</label><div class="seg" id="scene-in" role="group"></div></div>
         <div class="cards three" id="sceneries"></div>
       </section>
       <section>

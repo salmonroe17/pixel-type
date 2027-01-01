@@ -84,6 +84,13 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D49 | Generated looks must be readable: `readability` in the engine scores the words against what is behind them (0 to 100, not WCAG), and `mixLook` recolours a look that scores under the gallery's Contrast slider (default 50) | 2026-12-31 |
 | D50 | The Scenes and Colours views get a second row of filters: scenes by kind, colours by kind | 2026-12-31 |
 | D51 | 60 hand-made looks that scored under 50 for readability were recoloured; every recommended look now scores 50 or more | 2026-12-31 |
+| D52 | An Illustration view beside Icons and Saved: the 12 pictures and 92 scenes as one library with filters by kind. A scene card rises in and plays under the pointer and opens in the editor | 2026-12-31 |
+| D53 | Icons, pictures and scenes can be saved with a heart; Saved has filters for looks, icons and illustrations | 2026-12-31 |
+| D54 | Scenery can arrive and leave with the text (`sceneIn`: rise, dissolve or wipe; an Entrance control in the Scene tab). Icon and picture cards build up row by row under the pointer | 2026-12-31 |
+| D55 | Parked by the user: a 3D or isometric version of every icon and illustration, and a rule requiring one. Not built | 2026-12-31 |
+| D56 | Scenes keep moving after they arrive. Shared motion layers in `LIFE` (`src/scenes.js`: drifting land, wind sway, birds, shooting stars, dust, fireflies, flickering windows, a tiny battle at the castle) cover the 35 scenes that stood still; Big surf redrawn without its lip; water in Lagoon huts and Icebergs rolls; lily pads drift; Binary star orbits; the neon street rushes at you | 2026-12-31 |
+| D57 | The Illustration view plays each scene's own loop with no entrance by default; an Entrance choice at the top turns one on. New entrance: Grow | 2026-12-31 |
+| D58 | Characters, first version (`src/characters.js`): 12 faceless body characters (men, women, robots; 9 hair styles, 7 outfits, colours) with 10 moves, and 10 face portraits with 9 reactions chosen from the line of speech. Two new tabs inside Illustration: Characters and Dialogue. Not built yet: exporting them, putting them in clips, battle scenes, speech bubbles | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

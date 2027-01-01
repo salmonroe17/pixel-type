@@ -307,7 +307,7 @@ const SCENERY = {
       const up = base - y;
       for (const [ox, hw, th] of T) {
         const dx = x - (cx + ox * k), w = hw * k, h = th * k;
-        if (ox === 0 && up >= h && up < h + 9 * k) { if (Math.abs(dx) < 1) return dark; if (dx >= 1 && dx < 6 * k && up >= h + 5 * k) return flag; }
+        if (ox === 0 && up >= h && up < h + 9 * k) { if (Math.abs(dx) < 1) return dark; if (dx >= 1 && dx < 6 * k && up >= h + 5 * k + Math.round(Math.sin(G.step * 0.25 + dx * 0.6))) return flag; }
         if (Math.abs(dx) > w) continue;
         if (up < h) return Math.abs(dx) < 1.2 && up > h * 0.6 && up < h * 0.6 + 3 * k ? lit : dx > w * 0.3 ? dark : wall;
         if (up < h + 2 * k && Math.floor((dx + w) / Math.max(1, k)) % 2 === 0) return wall;
@@ -332,12 +332,12 @@ const SCENERY = {
     const B = [[0.18, 0.34, 0.16], [0.52, 0.2, 0.1], [0.8, 0.42, 0.2]];
     return (x, y) => {
       for (const [px, ph, pw] of B) {
-        const dx = x - px * G.GW, h = ph * G.GH, w = pw * G.GW, up = hz - y, edge = w * (1 - up / h) + (rnd(Math.floor(up / 4), Math.floor(px * 50)) - 0.5) * 4;
+        const dx = x - px * G.GW, h = ph * G.GH, w = pw * G.GW, up = hz - y + Math.round(Math.sin(G.step * 0.06 + px * 9)), edge = w * (1 - up / h) + (rnd(Math.floor(up / 4), Math.floor(px * 50)) - 0.5) * 4;
         if (up >= 0 && up < h && Math.abs(dx) <= edge) return dx > edge * 0.35 ? iceD : dx > -edge * 0.2 ? iceS : ice;
         if (up < 0 && up > -h * 0.3 && Math.abs(dx) <= w * (1 + up / (h * 0.3)) && (x + y) % 2 === 0) return iceS;
       }
       if (y < hz) return null;
-      return (x + (y - hz) * 3 + (G.step >> 2)) % 11 < 3 && (y - hz) % 2 === 0 ? seaL : sea;
+      return swell(x, y - hz, G, G.GH / 90) ? seaL : y - hz < 2 ? mix(sea, BLACK, 0.2) : sea;
     };
   }],
   mesas: ['Canyon', (G) => {
@@ -367,9 +367,9 @@ const SCENERY = {
       .sort((p, q) => q.base - p.base);
     return (x, y) => {
       for (const t of T) {
-        const dx = x - t.cx, ax = Math.abs(dx), low = t.base - ax * 0.5;
-        if (ax > t.w || y > low || y < t.base - t.h - t.w + ax * 0.5) continue;
-        if (y < t.base - t.h - ax * 0.5) return t.top;
+        const dx = x - t.cx, ax = Math.abs(dx), low = t.base - ax * 0.5, th = t.h + Math.round(Math.sin(G.step * 0.1 + t.cx) * 3 * k);
+        if (ax > t.w || y > low || y < t.base - th - t.w + ax * 0.5) continue;
+        if (y < t.base - th - ax * 0.5) return t.top;
         const side = dx < 0 ? t.left : t.right;
         return Math.floor((low - y) / (6 * k)) !== Math.floor((low - y - 1) / (6 * k)) ? mix(side, BLACK, 0.3) : side;
       }
@@ -863,9 +863,11 @@ const SCENERY = {
     };
   }],
   binary: ['Binary star', (G) => {
-    const k = G.GH / 90, ax = G.GW * 0.28, ay = G.GH * 0.52, ar = G.GH * 0.3, bx = G.GW * 0.74, by = G.GH * 0.46, br = G.GH * 0.055;
+    const k = G.GH / 90, ax = G.GW * 0.28, ay = G.GH * 0.52, ar0 = G.GH * 0.3, bx0 = G.GW * 0.74, by0 = G.GH * 0.46, br = G.GH * 0.055;
     const g1 = C('#ffd23f'), g2 = C('#ff8a2a'), g3 = C('#e0404a'), g4 = C('#8a1f3a'), w1 = C('#ffffff'), w2 = C('#a8d8ff'), d1 = C('#d8f4ff'), d2 = C('#6a9af0'), d3 = C('#5a4ae0');
     return (x, y) => {
+      // The small star circles, the big one swells and shrinks.
+      const bx = bx0 + Math.cos(G.step * 0.04) * 5 * k, by = by0 + Math.sin(G.step * 0.04) * 7 * k, ar = ar0 + Math.sin(G.step * 0.1) * k;
       if (inDisc(x, y, bx, by, br)) return y < by ? w1 : w2;
       const ex = x - bx, ey = (y - by) * 3, er = Math.hypot(ex, ey) / k;
       if (er > br / k + 2 && er < 24 && (y > by || !inDisc(x, y, bx, by, br * 1.2))) return Math.sin(Math.atan2(ey, ex) * 2 + er * 0.5 - G.step * 0.35) > -0.2 ? (er < 12 ? d1 : er < 18 ? d2 : d3) : er < 12 ? d2 : d3;
@@ -1155,12 +1157,17 @@ const SCENERY = {
     return (x, y) => {
       const g = base - ridge(x, 441, 50, true) * 6 * k;
       if (y >= g) return rnd(x, y) > 0.9 ? p1 : y - g < 2 ? grass : grassD;
-      const pf = Math.floor(x / (6 * k)), py = ((G.step * (0.35 + rnd(pf, 442) * 0.5) * k + rnd(pf, 443) * G.GH) % G.GH), px = pf * 6 * k + 3 * k + Math.sin(G.step * 0.1 + pf) * 3 * k;
-      if (rnd(pf, 444) > 0.45 && Math.abs(x - px) < k * 0.8 && Math.abs(y - py) < k * 0.6) return p1;
+      for (const L of [0, 40, 80]) {
+        const pf = Math.floor(x / (6 * k)) + L * 100, py = ((G.step * (0.35 + rnd(pf, 442) * 0.5) * k + rnd(pf, 443) * G.GH) % G.GH), px = (pf - L * 100) * 6 * k + 3 * k + Math.sin(G.step * 0.1 + pf) * 3 * k;
+        if (rnd(pf, 444) > 0.35 && Math.abs(x - px) < k * 0.8 && Math.abs(y - py) < k * 0.6) return L ? p2 : p1;
+      }
+      // Grass blades lean with the wind.
+      const gu = g - y;
+      if (gu > 0 && gu <= (1 + rnd(x - (gu > k ? Math.round(Math.sin(G.step * 0.1 + x * 0.06)) : 0), 446) * 3) * k) return grass;
       for (let n = 0; n < T.length; n++) {
         const [fx, hh] = T[n], cx = fx * G.GW, h = hh * k, gy = base - ridge(cx, 441, 50, true) * 6 * k, up = gy - y, r = h * 0.38;
         for (const [ox, oy, rr] of [[0, 1, 1], [-0.9, 0.75, 0.8], [0.95, 0.8, 0.85], [-0.45, 1.35, 0.7], [0.5, 1.3, 0.7]]) {
-          const bx = cx + ox * r, by = gy - h * 0.55 - oy * r * 0.6;
+          const bx = cx + ox * r + Math.sin(G.step * 0.07 + n * 2 + oy * 3) * 1.3 * k, by = gy - h * 0.55 - oy * r * 0.6;
           if (inDisc(x, y, bx, by, r * rr)) return rnd(Math.floor(x / k), Math.floor(y / k) + 445) > 0.8 ? p3 : y < by - r * rr * 0.2 ? p1 : p2;
         }
         if (up > 0 && up < h * 0.7 && Math.abs(x - cx - Math.sin(up / (9 * k) + n) * 2 * k) < (2.4 - up / (h * 0.5)) * k + 0.8) return trunk;
@@ -1238,7 +1245,7 @@ const SCENERY = {
       if (edge < 0.16 && rnd(ri, 501) > 0.3) { const h = (22 + rnd(ri, 502) * 30) * k * (1 - edge * 3), up = G.GH - y, rx = rx0 + Math.sin(G.step * 0.06 + ri) * (up / h) * 2 * k; if (up < h) { if (up > h - 6 * k && up < h - 1 * k && rnd(ri, 503) > 0.5 && Math.abs(x - rx) < 1.4 * k) return cat; if (Math.abs(x - rx) < 0.7 * k) return reed; } }
       if (y < hz) { const top = hz - (5 + ridge(x, 504, 8, true) * 9) * k; return y >= top ? (y - top < 2 * k ? bankL : bank) : null; }
       for (let n = 0; n < P.length; n++) {
-        const [fx, fy, r] = P[n], cx = fx * G.GW + Math.sin(G.step * 0.03 + n) * k, cy = fy * G.GH, q = ((x - cx) / (r * k)) ** 2 + ((y - cy) / (r * k * 0.42)) ** 2;
+        const [fx, fy, r] = P[n], cx = fx * G.GW + Math.sin(G.step * 0.025 + n * 1.7) * 7 * k, cy = fy * G.GH, q = ((x - cx) / (r * k)) ** 2 + ((y - cy) / (r * k * 0.42)) ** 2;
         if (q <= 1) { if (n % 2 === 0 && inDisc(x, y, cx, cy - k, 2 * k)) return inDisc(x, y, cx, cy - k, 0.9 * k) ? flC : fl; return x - cx > 0 && Math.abs(y - cy) < (x - cx) * 0.25 ? w2 : q > 0.7 ? pad : padL; }
       }
       const d = y - hz;
@@ -1370,24 +1377,19 @@ const SCENERY = {
     };
   }],
   surf: ['Big surf', (G) => {
-    const k = G.GH / 90, face = [C('#7fe8e0'), C('#3ac8d8'), C('#1f9ad8'), C('#1560b0')], foam = WHITE, foamS = C('#c8f0ff'), deep = C('#0f3a7a'), sand = C('#f2d8a0');
+    const k = G.GH / 90, face = [C('#7fe8e0'), C('#3ac8d8'), C('#1f9ad8'), C('#1560b0')], foam = WHITE, foamS = C('#c8f0ff'), sand = C('#f2d8a0');
     return (x, y) => {
       if (y >= G.GH * 0.93 + Math.sin(x / (14 * k) + G.step * 0.1) * 1.5 * k) return sand;
-      // One big wave rolls in from the right and curls over to the left.
-      const t = (x - G.GW * 0.12) / (G.GW * 0.9), crest = G.GH * 0.86 - Math.sin(Math.min(1, Math.max(0, t)) * Math.PI * 0.62) * G.GH * 0.62, lipX = G.GW * 0.3, lipY = G.GH * 0.34;
-      const tube = ((x - lipX - 12 * k) / (17 * k)) ** 2 + ((y - lipY - 17 * k) / (15 * k)) ** 2;
-      if (x < lipX + 14 * k && x > lipX - 14 * k && y > lipY - 3 * k && y < lipY + 30 * k) {
-        const lip = ((x - lipX - 12 * k) / (26 * k)) ** 2 + ((y - lipY - 17 * k) / (21 * k)) ** 2;
-        if (lip <= 1 && tube > 1 && y < lipY + 17 * k) return lip > 0.8 || (x + y + G.step) % 5 === 0 ? foam : face[1];
-      }
-      if (tube <= 1 && x < lipX + 12 * k) return y > lipY + 22 * k ? deep : null;
+      // One big swell rising to the right; its crest breathes and throws spray.
+      const t = Math.max(0, Math.min(1, (x - G.GW * 0.08) / (G.GW * 0.95))), crest = G.GH * 0.86 - Math.sin(t * Math.PI * 0.62) * G.GH * (0.6 + Math.sin(G.step * 0.06) * 0.03);
       if (y >= crest && t > 0) {
         const d = y - crest;
-        if (d < (2 + Math.sin(x / (5 * k) + G.step * 0.3) * 1.2) * k) return foam;
+        if (d < (2.5 + Math.sin(x / (5 * k) + G.step * 0.3) * 1.5) * k) return foam;
         const stripe = Math.floor((d + x * 0.5 - G.step * 1.1) / (5 * k));
-        return (stripe % 4 + 4) % 4 === 0 ? foamS : face[Math.min(3, Math.floor(d / (G.GH * 0.16)))];
+        return ((stripe % 4) + 4) % 4 === 0 ? foamS : face[Math.min(3, Math.floor(d / (G.GH * 0.16)))];
       }
-      if (y >= G.GH * 0.8) { const d = y - G.GH * 0.8; return (x + d * 4 - G.step) % 13 < 4 && d % 3 === 0 ? foam : face[2]; }
+      if (t > 0.1 && crest - y < 7 * k && rnd(Math.floor((x + G.step * 1.5 * k) / k), Math.floor((y + G.step * 0.8 * k) / k) + 611) > 0.9 - t * 0.12) return foam;
+      if (y >= G.GH * 0.8) { const d = y - G.GH * 0.8; return swell(x, d, G, k) ? foam : face[2]; }
       return null;
     };
   }],
@@ -1407,7 +1409,7 @@ const SCENERY = {
       if (y < hz) { const ix = (x - G.GW * 0.86) / (G.GW * 0.12); return Math.abs(ix) < 1 && y >= hz - (1 - ix * ix) * 7 * k ? isle : null; }
       const d = y - hz;
       if (d > 11 * k && d < 30 * k) for (const fx of H) if (Math.abs(x - fx * G.GW + Math.sin(d / 2 + G.step * 0.2) * k) < 8 * k && d % 2 === 0) return mix(thatch, w2, 0.55);
-      return (x + d * 3 + (G.step >> 1)) % 21 < 5 && d % 4 === 1 ? wl : d < 6 * k ? w1 : w2;
+      return swell(x, d, G, k) ? wl : d < 6 * k ? w1 : w2;
     };
   }],
   kelp: ['Kelp forest', (G) => {
@@ -1469,16 +1471,18 @@ const SCENERY = {
       // Two rows of buildings run down to a point in the middle.
       const z = ax / (G.GW / 2), roof = hz - z * G.GH * 0.62 - 2 * k, foot = hz + z * G.GH * 0.38;
       if (z > 0.1 && y >= roof && y <= foot) {
-        const depth = Math.floor(Math.log(z * 10) * 3.2), u = (y - roof) / (foot - roof), row = Math.floor(u * 9), edge = Math.log(z * 10) * 3.2 - depth;
+        const v = Math.log(z * 10) * 3.2 - G.step * 0.05, depth = Math.floor(v), u = (y - roof) / (foot - roof), row = Math.floor(u * 9), edge = v - depth;
         if (edge < 0.08) return road;
-        if (row >= 2 && row <= 6 && rnd(depth + side * 50, 611) > 0.35 && edge > 0.25 && edge < 0.8) { const col = signs[(depth + side * 2 + 40) % 5], on = (G.step + depth * 5 + side * 3) % 34 > 3; if (row % 2 === 0 || rnd(depth + side * 50, row + 612) > 0.5) return on ? ((Math.floor(u * 36) % 4 === 0) ? mix(col, BLACK, 0.45) : col) : mix(col, BLACK, 0.7); }
+        if (row >= 2 && row <= 6 && rnd(depth + side * 50, 611) > 0.35 && edge > 0.25 && edge < 0.8) { const col = signs[(((depth + side * 2) % 5) + 5) % 5], on = Math.abs(G.step + depth * 5 + side * 3) % 34 > 3; if (row % 2 === 0 || rnd(depth + side * 50, row + 612) > 0.5) return on ? ((Math.floor(u * 36) % 4 === 0) ? mix(col, BLACK, 0.45) : col) : mix(col, BLACK, 0.7); }
         if (row < 2 && Math.floor(u * 36) % 3 === 1 && Math.floor(edge * 8) % 2 && rnd(depth * 9 + Math.floor(edge * 8), Math.floor(u * 36) + side) > 0.5) return win;
         return depth % 2 ? wallA : wallB;
       }
       if (y < hz) return null;
       // Wet road: the signs smear down it.
       const d = y - hz, zz = ax / (d + 1), lane = Math.floor(zz * 2.2);
-      if (ax < 1.2 * k + d * 0.02 && Math.floor(60 / (d / k + 2) + G.step * 0.3) % 2) return signs[2];
+      if (ax < 1.2 * k + d * 0.02 && Math.floor(60 / (d / k + 2) + G.step * 0.5) % 2) return signs[2];
+      // The road rushes at you.
+      if (Math.floor(40 / (d / k + 1.5) + G.step * 0.5) % 3 === 0 && ax < d * 2.4) return mix(road, signs[1], 0.16);
       return lane > 0 && lane < 5 && (y + lane) % 3 === 0 && rnd(lane + side * 9, 613) > 0.3 ? mix(signs[(lane + side * 2) % 5], road, 0.55) : road;
     };
   }],
@@ -1611,7 +1615,7 @@ const SCENERY = {
       // Rubble at the foot of each column.
       if (up < 3 * k && rnd(Math.floor(x / (3 * k)), 273) > 0.55) return stoneD;
       if (Math.abs(dx) <= 3 * k && up < h - (whole ? 0 : rnd(Math.floor(x / k), n + 274) * 4 * k)) {
-        if (rnd(n, 275) > 0.6 && Math.abs(dx + Math.sin(up / (5 * k)) * 2 * k) < 0.8 * k && up < h * 0.7) return vine;
+        if (rnd(n, 275) > 0.6 && Math.abs(dx + Math.sin(up / (5 * k) + G.step * 0.08) * 2 * k) < 0.8 * k && up < h * 0.7) return vine;
         return Math.floor((dx + 3 * k) / (1.5 * k)) % 2 ? stone : dx > 0 ? stoneD : stoneL;
       }
       if (up < 2.5 * k && Math.abs(dx) <= 4.5 * k) return stoneL;
@@ -1627,7 +1631,7 @@ const SCENERY = {
     const base = Math.round(G.GH * 0.9), cx = G.GW / 2, lh = 8 * k;
     return (x, y) => {
       // Jungle in front, at both sides.
-      const bush = (gapK, seed, r, col, lift) => { const gp = gapK * k, i = Math.round(x / gp); for (const j of [i - 1, i, i + 1]) { const bx = j * gp + (rnd(j, seed) - 0.5) * gp * 0.6; if (Math.abs(bx - cx) > G.GW * 0.2 + lift * k && inDisc(x, y, bx, base - lift * k - rnd(j, seed + 1) * 6 * k, (r + rnd(j, seed + 2) * 4) * k)) return col; } return null; };
+      const bush = (gapK, seed, r, col, lift) => { const gp = gapK * k, i = Math.round(x / gp); for (const j of [i - 1, i, i + 1]) { const bx = j * gp + (rnd(j, seed) - 0.5) * gp * 0.6 + Math.sin(G.step * 0.07 + j * 1.3) * 1.4 * k; if (Math.abs(bx - cx) > G.GW * 0.2 + lift * k && inDisc(x, y, bx, base - lift * k - rnd(j, seed + 1) * 6 * k, (r + rnd(j, seed + 2) * 4) * k)) return col; } return null; };
       const near = bush(13, 281, 7, leaf, 0);
       if (near) return rnd(x, y) > 0.85 ? leafL : near;
       if (y >= base) return leafD;
@@ -1644,7 +1648,108 @@ const SCENERY = {
     };
   }],
 };
-export const SCENERY_LIST = [{ id: 'none', name: 'None' }, ...Object.entries(SCENERY).map(([id, [name, make]]) => ({ id, name, make }))];
+// ---- Life: motion laid over a scene so it keeps moving after it arrives ----
+// Each layer takes the scene's cell function and returns a new one.
+const BIRD = C('#1c1830'), TAIL = C('#a8c8ff');
+// Rolling water: true where a swell line catches the light. d = cells below the horizon.
+function swell(x, d, G, k) {
+  if (d < 0 || Math.floor(d / k) % 2) return false;
+  const row = Math.floor(d / (2 * k)), len = (5 + (d * 0.25) / k) * k;
+  return Math.sin(x / len + row * 1.9 + G.step * (0.1 + (row % 3) * 0.03)) > 0.45;
+}
+const pan = (speed = 0.12) => (at, G, k) => (x, y) => at(x + Math.floor(G.step * speed * k), y);
+const drift = (ax = 2, ay = 2, sp = 0.04) => (at, G, k) => (x, y) => at(x - Math.round(Math.sin(G.step * sp) * ax * k), y - Math.round(Math.cos(G.step * sp * 0.8) * ay * k));
+// Wind: everything above `base` leans with a wave that travels across. `band` limits it to just above the ground.
+const sway = (amp = 1.5, base = 0.9, reach = 0.3, band = 0) => (at, G, k) => (x, y) => {
+  const up = G.GH * base - y;
+  if (up <= 0 || (band && up > G.GH * band)) return at(x, y);
+  return at(x - Math.round(Math.sin(G.step * 0.09 + (x * 0.04) / k) * amp * k * Math.min(1, up / (G.GH * reach))), y);
+};
+const birds = (n = 3, lo = 0.1, hi = 0.32) => (at, G, k) => (x, y) => {
+  for (let i = 0; i < n; i++) {
+    const span = G.GW + 30 * k, bx = ((rnd(i, 901) * span + G.step * (0.35 + rnd(i, 902) * 0.3) * k) % span) - 15 * k, by = G.GH * (lo + rnd(i, 903) * (hi - lo)) + Math.sin(G.step * 0.07 + i * 2) * 2 * k;
+    const dx = Math.abs(x - bx), flap = (G.step + i * 3) % 8 < 4 ? 1 : -1;
+    if (dx < 3 * k && Math.abs(y - by + flap * dx * 0.5) < 0.7 * k) return BIRD;
+  }
+  return at(x, y);
+};
+// A shooting star now and then, only where the sky shows.
+const shoot = (period = 60) => (at, G, k) => (x, y) => {
+  const c = at(x, y);
+  if (c) return c;
+  const n = Math.floor(G.step / period), t = G.step - n * period;
+  if (t < 14) {
+    const sx = (0.25 + rnd(n, 911) * 0.7) * G.GW - t * 3 * k, sy = (0.04 + rnd(n, 912) * 0.3) * G.GH + t * 1.5 * k, u = (x - sx) / (2 * k);
+    if (u >= 0 && u < 7 && Math.abs(y - sy + u * k) < 0.8 * k) return u < 1.5 ? WHITE : TAIL;
+  }
+  return null;
+};
+const wind = () => (at, G, k) => (x, y) => {
+  for (let i = 0; i < 5; i++) {
+    const span = G.GW * 1.8, hx = ((G.step * (2.2 + i * 0.5) * k + rnd(i, 921) * span) % span) - G.GW * 0.2, wy = G.GH * (0.12 + rnd(i, 922) * 0.6) + Math.sin((x / G.GW) * 6 + i) * 2 * k, dx = hx - x;
+    if (dx > 0 && dx < 22 * k && Math.abs(y - wy) < 0.6 * k && (dx < 14 * k || Math.floor(dx / k) % 2 === 0)) return WHITE;
+  }
+  // Snow blown off the peaks.
+  if (rnd(Math.floor((x + Math.floor(G.step * 1.6 * k)) / k), Math.floor((y - Math.floor(G.step * 0.4 * k)) / k) + 923) > 0.988) return WHITE;
+  return at(x, y);
+};
+const dust = (hexc = '#fff1c1', lo = 0.6) => (at, G, k) => {
+  const c = C(hexc);
+  return (x, y) => {
+    if (y > G.GH * lo && rnd(Math.floor((x + Math.floor(G.step * 1.2 * k)) / k), Math.floor((y + Math.floor(Math.sin(G.step * 0.05 + x * 0.02) * 2)) / k) + 931) > 0.99) return c;
+    return at(x, y);
+  };
+};
+// Small lights or wings that wander and blink.
+const motes = (hexc = '#d8ffb0', n = 14, lo = 0.25, hi = 0.85) => (at, G, k) => {
+  const c = C(hexc);
+  return (x, y) => {
+    for (let i = 0; i < n; i++) {
+      const mx = rnd(i, 941) * G.GW + Math.sin(G.step * 0.04 + i) * 6 * k, my = G.GH * (lo + rnd(i, 942) * (hi - lo)) + Math.cos(G.step * 0.05 + i * 1.7) * 4 * k;
+      if ((G.step + i * 5) % 24 < 16 && Math.abs(x - mx) < 0.7 * k && Math.abs(y - my) < 0.7 * k) return c;
+    }
+    return at(x, y);
+  };
+};
+// Lit windows (#ffd86a) go dark now and then.
+const flicker = () => (at, G, k) => (x, y) => {
+  const c = at(x, y);
+  return c && c[0] === 255 && c[1] === 216 && c[2] === 106 && rnd(Math.floor(x / (2 * k)) + (G.step >> 3) * 13, Math.floor(y / (2 * k))) < 0.12 ? mix(c, BLACK, 0.55) : c;
+};
+// Two tiny armies marching at each other across the land, with banners and arrows overhead.
+const battle = () => (at, G, k) => {
+  const found = new Map(), cx = G.GW / 2;
+  const ground = (x) => { x = Math.round(x); if (!found.has(x)) { let y = Math.floor(G.GH * 0.6); while (y < G.GH && !at(x, y)) y++; found.set(x, y); } return found.get(x); };
+  const army = [C('#ff4d6d'), C('#4cc9f0')], skin = C('#ffd9b8'), pole = C('#f4f0ff'), arrow = C('#fff1c1');
+  return (x, y) => {
+    for (let i = 0; i < 14; i++) {
+      const side = i % 2 ? 1 : -1, sx = Math.round(cx + side * G.GW * (0.31 + rnd(i, 951) * 0.17) - side * (Math.sin(G.step * 0.03 + rnd(i, 952) * 2) * 0.5 + 0.5) * G.GW * 0.06);
+      const dx = x - sx, up = ground(sx) - y - ((G.step + i * 3) % 6 < 3 ? 0 : 1);
+      if (dx >= 0 && dx < 2 * k) { if (up >= 0 && up < 3 * k) return army[i % 2]; if (up >= 3 * k && up < 4.5 * k) return skin; }
+      if (i < 4) {
+        if (dx === -1 && up >= 0 && up < 9 * k) return pole;
+        const w = Math.round(Math.sin(G.step * 0.3 + dx * 0.7));
+        if (dx * -side >= 0 && Math.abs(dx) < 4 * k && up >= 6 * k + w && up < 9 * k + w) return army[i % 2];
+      }
+    }
+    for (let j = 0; j < 4; j++) {
+      const t = (G.step * 0.035 + j * 0.27) % 1, side = j % 2 ? 1 : -1, x0 = cx + side * G.GW * 0.4, x1 = cx + side * 18 * k, ax = x0 + (x1 - x0) * t, ay = G.GH * 0.8 - Math.sin(t * Math.PI) * G.GH * 0.3 - t * G.GH * 0.2;
+      if (Math.abs(x - ax) < 1.5 * k && Math.abs(y - ay - (x - ax) * (t < 0.5 ? side : -side) * 0.5) < 0.6 * k) return arrow;
+    }
+    return at(x, y);
+  };
+};
+const LIFE = {
+  mountains: [pan(0.1), birds()], hills: [sway(1, 0.92, 0.1, 0.05), pan(0.12), birds(2)], forest: [sway(1.5, 0.9, 0.35), birds(2)], ridges: [pan(0.1), birds()], mesas: [pan(0.12), dust('#ffd9a8', 0.5), birds(2, 0.1, 0.25)],
+  desert: [dust('#fff1c1', 0.55), birds(1, 0.12, 0.2)], pyramids: [dust('#fff1c1', 0.6), birds(2, 0.08, 0.2)], savanna: [dust('#ffd9a8', 0.7), birds(4, 0.1, 0.4)], sundown: [birds(3, 0.1, 0.3)], twinsuns: [dust('#ffd9c8', 0.6), birds(2)],
+  alps: [wind()], winter: [sway(1.5, 0.86, 0.4)], mushrooms: [sway(1.5, 0.88, 0.5), motes('#7dffb0', 10)], meadow: [sway(1.5, 0.84, 0.05, 0.12), motes('#ffb3d9', 6, 0.5, 0.78), birds(2, 0.1, 0.3)], palms: [sway(1.5, 0.95, 0.5), birds(2)],
+  clouds: [drift(4, 1, 0.05)], planets: [drift(2, 2, 0.04), shoot()], ringed: [drift(2, 1, 0.035), shoot()], crescent: [drift(0, 2, 0.04), shoot(45)], moonrise: [shoot(50)], earthrise: [shoot(50)], limb: [shoot(50)], constellations: [shoot(40)],
+  telescopes: [shoot(40)], mars: [dust('#ffb088', 0.6), shoot(80)], alien: [motes('#b6ff3b', 12), shoot(70)], moonbase: [flicker(), shoot(50)], city: [flicker(), shoot(70)], towers: [shoot(70)],
+  castle: [battle(), flicker()], keep: [flicker(), birds(3, 0.08, 0.3)], spires: [flicker(), birds(3, 0.08, 0.3)], fortress: [flicker(), birds(3, 0.08, 0.3)], ruins: [motes('#ffe9a8', 10), birds(3, 0.08, 0.3)], ziggurat: [birds(3, 0.06, 0.25), motes('#ffe9a8', 8)], blossom: [birds(2, 0.06, 0.2)],
+};
+const alive = (id, make) => (LIFE[id] ? (G) => LIFE[id].reduce((at, layer) => layer(at, G, G.GH / 90), make(G)) : make);
+
+export const SCENERY_LIST = [{ id: 'none', name: 'None' }, ...Object.entries(SCENERY).map(([id, [name, make]]) => ({ id, name, make: alive(id, make) }))];
 export const SCENERIES = Object.fromEntries(SCENERY_LIST.map((s) => [s.id, s]));
 
 // Effects: moving specks, streaks and shapes. `front` ones pass in front of the
@@ -1853,11 +1958,13 @@ const FX = {
 export const FX_LIST = Object.entries(FX).map(([id, [name, front, draw]]) => ({ id, name, front, draw }));
 export const FXS = Object.fromEntries(FX_LIST.map((f) => [f.id, f]));
 export const MAX_FX = 3;
+// How the scenery arrives while the text animates in (and leaves the same way).
+export const SCENE_INS = [{ id: 'none', name: 'None' }, { id: 'rise', name: 'Rise' }, { id: 'dissolve', name: 'Dissolve' }, { id: 'wipe', name: 'Wipe' }, { id: 'grow', name: 'Grow' }];
 
 const made = new Map();
 // Paints everything behind the text into the empty pixels of the frame.
 // `put(x, y, colour)` must only fill a pixel nothing has been drawn on yet.
-export function paintScene({ put, W, H, step, s, tints, bg, solid, pattern, ink }) {
+export function paintScene({ put, W, H, step, s, tints, bg, solid, pattern, ink, enter = 1 }) {
   const u = Math.max(1, Math.round(H / 90));
   const rect = (x, y, w, h, col) => { x = Math.round(x); y = Math.round(y); for (let v = 0; v < h; v++) for (let q = 0; q < w; q++) put(x + q, y + v, col); };
   const fx = (Array.isArray(s.fx) ? s.fx : []).map((id) => FXS[id]).filter(Boolean).slice(0, MAX_FX);
@@ -1878,8 +1985,11 @@ export function paintScene({ put, W, H, step, s, tints, bg, solid, pattern, ink 
       made.set(key, G);
     }
     G.step = step;
+    const e = s.sceneIn && s.sceneIn !== 'none' ? enter : 1;
+    const drop = s.sceneIn === 'rise' ? Math.round((1 - e) * (1 - e) * GH) : 0, edge = Math.ceil(e * GW);
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
-      const col = G.at(gx, gy);
+      if (e < 1 && ((s.sceneIn === 'dissolve' && rnd(gx, gy + 977) >= e) || (s.sceneIn === 'wipe' && gx >= edge) || gy < drop)) continue;
+      const col = s.sceneIn === 'grow' && e < 1 ? (e > 0.02 ? G.at(gx, Math.round(GH - (GH - gy) / e)) : null) : G.at(gx, gy - drop);
       if (col) rect(gx * u, gy * u, u, u, col);
     }
   }

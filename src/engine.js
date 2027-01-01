@@ -6,8 +6,8 @@ import { PALETTES, PALETTE_LIST, rgb, isHex } from './palettes.js';
 import { IN_ANIMS, IN_LIST, LOOP_ANIMS, LOOP_LIST } from './animations.js';
 import { PICTURES, PICTURE_LIST } from './pictures.js';
 export { PICTURES, PICTURE_LIST };
-import { SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, FXS, MAX_FX, paintScene } from './scenes.js';
-export { SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, FXS, MAX_FX };
+import { SKY_LIST, SKIES, SCENERY_LIST, SCENE_INS, SCENERIES, FX_LIST, FXS, MAX_FX, paintScene } from './scenes.js';
+export { SKY_LIST, SKIES, SCENERY_LIST, SCENE_INS, SCENERIES, FX_LIST, FXS, MAX_FX };
 import { ICONS, ICON_LIST, iconArt, iconColour, versionId, ICON_COLOURS } from './icons.js';
 export { iconArt, iconColour, versionId, ICON_COLOURS };
 
@@ -39,6 +39,7 @@ export const DEFAULTS = {
   decor: [],           // icon ids scattered around the text, up to 8
   sky: 'none',         // a banded sky in place of the plain background colour (see scenes.js)
   scenery: 'none',     // pixel scenery in front of the sky: mountains, planets, city...
+  sceneIn: 'none',     // how the scenery arrives and leaves: none, rise, dissolve, wipe
   fx: [],              // animated effects behind the text, up to 3: twinkle, warp, confetti...
   kicker: '',          // a small line above the text, same font and colours
   sub: '',             // a small line below the text
@@ -328,7 +329,7 @@ export function renderFrame(spec, frame, only) {
   const solid = s.bg !== 'transparent' && s.bg !== 'green';
   const bg = rgb(isHex(s.bg) ? s.bg : '#000000');
   paintScene({
-    put, W, H, step, s, tints, bg, solid,
+    put, W, H, step, s, tints, bg, solid, enter: phase === 'hold' ? 1 : clamp(p / 0.8),
     pattern: BACKDROPS[s.backdrop] && BACKDROPS[s.backdrop].on, ink: mix(bg, rgb(pal.fill2), 0.22),
   });
   return out;
