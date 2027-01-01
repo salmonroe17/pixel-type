@@ -18,7 +18,14 @@ export const OUTFITS = [['tee', 'Tee and jeans'], ['hoodie', 'Hoodie'], ['dress'
 export const MOVES = [['idle', 'Idle'], ['walk', 'Walk'], ['run', 'Run'], ['jump', 'Jump'], ['punch', 'Punch'], ['kick', 'Kick'], ['attack', 'Sword'], ['hurt', 'Hit'], ['cheer', 'Cheer'], ['zoom', 'Zoom in']].map(([id, name]) => ({ id, name }));
 export const MOVE_SECONDS = { idle: 1.2, walk: 0.9, run: 0.55, jump: 1, punch: 0.7, kick: 0.8, attack: 0.8, hurt: 0.8, cheer: 0.7, zoom: 2.2 };
 
+export const VIEWS = [{ id: 'side', name: 'Side' }, { id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }];
 export const BODY_W = 64, BODY_H = 60;
+const INK = [28, 22, 52];
+// A dark line round the whole shape, so it reads on any background.
+function outline(data, W, H) {
+  const src = data.slice(), solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && src[(y * W + x) * 4 + 3] > 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) { const i = (y * W + x) * 4; data[i] = INK[0]; data[i + 1] = INK[1]; data[i + 2] = INK[2]; data[i + 3] = 255; }
+}
 const GROUND = 55, HIP_X = 28;
 
 // Angles are degrees: 0 hangs straight down, positive swings towards the way the figure faces (right).
@@ -76,7 +83,7 @@ function pose(move, t) {
 }
 
 // Draws one frame of a body character. t runs 0 to 1 through the move.
-export function drawBody(ch, move = 'idle', t = 0) {
+export function drawBody(ch, move = 'idle', t = 0, view = 'side') {
   const W = BODY_W, H = BODY_H, data = new Uint8ClampedArray(W * H * 4);
   const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; };
   const box = (x, y, w, h, c) => { x = Math.round(x); y = Math.round(y); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c); };
@@ -108,7 +115,8 @@ export function drawBody(ch, move = 'idle', t = 0) {
     line(hx, hy, hx + L.knee[0], hy + L.knee[1], legW, f(up));
     line(hx + L.knee[0], hy + L.knee[1], hx + L.foot[0], hy + L.foot[1], legW, f(lo));
     if (robot) box(hx + L.knee[0] - 1, hy + L.knee[1] - 1, 2, 2, f(tone(metal, 0.5)));
-    box(hx + L.foot[0] - 1, hy + L.foot[1], 5, 2, f(shoe));
+    box(hx + L.foot[0] - 1, hy + L.foot[1], 5, 2, f(shoe)); box(hx + L.foot[0] - 1, hy + L.foot[1] + 1, 5, 1, f(tone(shoe, 1.5)));
+    if (!back) line(hx - 1, hy + 1, hx + L.knee[0] - 1, hy + L.knee[1], 1, dark(up));
   };
   const drawArm = (A, back) => {
     const f = back ? dark : (c) => c, up = robot ? tone(metal, 0.9) : top, lo = robot ? metal : longSleeve ? top : skin;
@@ -118,6 +126,76 @@ export function drawBody(ch, move = 'idle', t = 0) {
     if (outfit === 'armor' && !back) box(sh[0] - 2, sh[1] - 1, 5, 3, tone(top, 1.5));
   };
 
+  if (view !== 'side') {
+    // Front and back: the same skeleton seen head-on, so a swinging limb shortens instead of moving sideways.
+    const back = view === 'back', cx = 32, white = [255, 255, 255], spark = hex('#ffd23f');
+    const drop = (a, len) => Math.cos(rad(a)) * len;
+    const legLen = (h, k) => Math.max(3, drop(h, thigh) + drop(h - k, shin));
+    const lenF = legLen(P.hF, P.kF), lenB = legLen(P.hB, P.kB);
+    const hipY = Math.round(GROUND - 2 - Math.max(lenF, lenB) - P.air + (P.bob || 0)), shY = hipY - torso, tw = torsoW + 2, side = back ? 1 : -1;
+    const headY = shY - 11, hx = cx - 4;
+    if (!robot && ch.hair === 'long') box(hx - 2, headY + 2, 13, back ? 15 : 13, dark(hair));
+    if (!robot && ch.hair === 'ponytail' && !back) box(cx + 4, headY + 3, 3, 8, dark(hair));
+    const legAt = (len, s, towards) => {
+      const x = cx + s * 2 - (s < 0 ? 2 : 0), n = Math.round(len), up = outfit === 'dress' ? skin : robot ? metal : bottom, lo = bareLeg ? skin : robot ? tone(metal, 0.85) : bottom;
+      box(x, hipY, 3, Math.ceil(n / 2), up); box(x, hipY + Math.ceil(n / 2), 3, Math.floor(n / 2), lo);
+      box(x + (s < 0 ? 0 : 2), hipY, 1, n, dark(n > 7 ? lo : up));
+      if (robot && n > 6) box(x, hipY + Math.ceil(n / 2) - 1, 3, 2, tone(metal, 0.5));
+      // A leg swung at the viewer shows the sole of the shoe.
+      if (towards && n < 8) { box(x - 1, hipY + n - 1, 5, 4, shoe); box(x, hipY + n, 3, 2, tone(shoe, 1.6)); }
+      else { box(x - (s < 0 ? 1 : 0), hipY + n, 4, 2, shoe); box(x - (s < 0 ? 1 : 0), hipY + n + 1, 4, 1, tone(shoe, 1.5)); }
+      return [x + 1, hipY + n];
+    };
+    const footB = legAt(lenB, -side, false), footF = legAt(lenF, side, !back && P.hF > 50);
+    // Torso, with the far side in shade.
+    box(cx - tw / 2, shY, tw, torso, top); box(cx + tw / 2 - 2, shY + 1, 2, torso - 1, dark(top)); box(cx - tw / 2 + 1, shY - 1, tw - 2, 1, top);
+    if (outfit === 'dress') for (let j = 0; j < 7; j++) { box(cx - 4 - j * 0.6, hipY - 2 + j, 8 + j * 1.2, 1, j === 6 ? tone(top, 0.75) : top); set(cx + 3 + j * 0.6, hipY - 2 + j, dark(top)); }
+    else if (!robot) { box(cx - tw / 2, hipY - 2, tw, 3, bottom); box(cx - tw / 2, hipY - 2, tw, 1, outfit === 'gi' ? bottom : tone(bottom, 0.6)); if (!back && outfit !== 'gi') box(cx - 1, hipY - 2, 2, 1, hex('#ffd23f')); }
+    if (outfit === 'gi') { box(cx - tw / 2, hipY - 3, tw, 2, bottom); if (!back) { for (let j = 0; j < 6; j++) { set(cx - 3 + j * 0.5, shY + j, dark(top)); set(cx + 2 - j * 0.5, shY + j, dark(top)); } box(cx - 1, shY, 2, 2, skin); } }
+    if (outfit === 'suit') { if (!back) { box(cx - 1, shY, 2, torso - 3, hex('#f4f0ff')); box(cx - 1, shY + 1, 1, torso - 5, hex('#ff4d6d')); set(cx - 2, shY + 3, tone(top, 1.4)); set(cx + 1, shY + 3, tone(top, 1.4)); } else box(cx, shY + 2, 1, torso - 4, dark(top)); }
+    if (outfit === 'hoodie') { if (back) { box(cx - 4, shY - 2, 8, 5, dark(top)); box(cx - 3, shY - 3, 6, 1, dark(top)); } else { box(cx - 3, hipY - 6, 6, 3, dark(top)); box(cx - 1, shY + 1, 1, 4, white); box(cx + 1, shY + 1, 1, 4, white); } }
+    if (outfit === 'armor') { box(cx - tw / 2 - 1, shY - 1, 4, 3, tone(top, 1.5)); box(cx + tw / 2 - 3, shY - 1, 4, 3, tone(top, 1.3)); if (!back) { box(cx - 3, shY + 3, 6, 1, tone(top, 1.4)); box(cx - 2, shY + 5, 4, 1, tone(top, 0.7)); } }
+    if ((outfit === 'tee' || outfit === 'shorts') && !back) box(cx - 2, shY + 3, 4, 1, tone(top, 1.35));
+    if (robot) { box(cx - tw / 2, hipY - 2, tw, 2, tone(metal, 0.5)); if (back) { box(cx - 3, shY + 2, 6, 6, tone(top, 0.7)); for (let j = 0; j < 3; j++) box(cx - 2, shY + 3 + j * 2, 4, 1, tone(metal, 0.5)); } else { box(cx - 2, shY + 3, 4, 3, hex(ch.visor || '#4cc9f0')); box(cx - 3, shY + 8, 2, 1, hex('#ffd23f')); box(cx + 1, shY + 8, 2, 1, hex('#ff4d6d')); } }
+    // Arms. One pointing at the viewer is drawn short, with a bigger hand.
+    const armAt2 = (sa, ea, s) => {
+      const ext = drop(sa, arm) + drop(sa + ea, fore), sx = cx + s * (tw / 2 + 1), flare = ext < 0 ? 3 : 1, hand = [sx + s * flare, shY + 1 + ext];
+      const up = robot ? tone(metal, 0.9) : top, lo = robot ? metal : longSleeve ? top : skin, mid = [lerp(sx, hand[0], 0.5), lerp(shY + 1, hand[1], 0.5)];
+      line(sx, shY + 1, mid[0], mid[1], armW, s > 0 ? dark(up) : up); line(mid[0], mid[1], hand[0], hand[1], armW, s > 0 ? dark(lo) : lo);
+      const near = Math.abs(ext) < 5 && !back, hs = near ? 4 : 2;
+      box(hand[0] - hs / 2, hand[1] - hs / 2, hs, hs, robot ? tone(metal, 1.5) : skin);
+      return hand;
+    };
+    const handB = armAt2(P.sB, P.eB, -side), handF = armAt2(P.sF, P.eF, side);
+    // Neck and head.
+    box(cx - 1, shY - 2, 3, 2, robot ? tone(metal, 0.5) : dark(skin));
+    if (robot) {
+      box(cx - 6, headY, 12, 9, metal); box(cx + 4, headY + 1, 2, 8, tone(metal, 0.75)); box(cx - 6, headY, 12, 1, tone(metal, 1.4)); box(cx - 7, headY + 3, 1, 3, tone(metal, 0.5)); box(cx + 6, headY + 3, 1, 3, tone(metal, 0.5));
+      if (back) { for (let j = 0; j < 3; j++) box(cx - 3, headY + 3 + j * 2, 6, 1, tone(metal, 0.6)); } else box(cx - 4, headY + 3, 8, 2, hex(ch.visor || '#4cc9f0'));
+      box(cx, headY - 4, 1, 4, tone(metal, 0.6)); box(cx - 1, headY - 5, 3, 2, hex(ch.visor || '#ff4d6d'));
+    } else {
+      box(hx + 1, headY, 7, 9, skin); box(hx, headY + 1, 9, 7, skin); box(hx + 7, headY + 2, 2, 6, dark(skin));
+      if (!back) { box(hx - 1, headY + 4, 1, 2, dark(skin)); box(hx + 9, headY + 4, 1, 2, dark(skin)); }
+      const H0 = ch.hair || 'short', cap = hex(ch.top || CLOTH_COLOURS[0]), hi = tone(hair, 1.3);
+      if (H0 === 'afro') disc(cx, headY + 2, 7, hair, (x, y) => back || !(Math.abs(x - cx) < 4 && y > headY + 2)), box(cx - 3, headY - 3, 3, 1, hi);
+      else if (H0 === 'mohawk') { box(cx - 1, headY - 4, 3, back ? 12 : 6, hair); box(cx - 1, headY - 4, 1, 3, hi); }
+      else if (H0 !== 'bald') {
+        box(hx + 1, headY - 1, 7, 2, hair); box(hx, headY, 9, back ? 7 : 2, hair); box(hx, headY + 1, 1, 4, hair); box(hx + 8, headY + 1, 1, 4, dark(hair));
+        if (!back) { box(hx + 1, headY + 2, 2, 1, hair); box(hx + 6, headY + 2, 2, 1, hair); } else box(hx + 1, headY + 7, 7, 1, dark(hair));
+        box(hx + 2, headY - 1, 3, 1, hi);
+        if (H0 === 'spiky') for (let i = 0; i < 5; i++) { box(hx + i * 2, headY - 3 + (i % 2), 1, 2, hair); }
+        if (H0 === 'bun') { disc(cx, headY - 3, 2.4, hair); set(cx - 1, headY - 4, hi); }
+        if (H0 === 'long') { box(hx - 1, headY + 1, 2, 12, hair); box(hx + 8, headY + 1, 2, 12, dark(hair)); if (back) box(hx, headY + 6, 9, 9, hair), box(hx + 2, headY + 3, 1, 10, dark(hair)), box(hx + 6, headY + 3, 1, 10, dark(hair)); }
+        if (H0 === 'ponytail' && back) { box(cx - 1, headY + 3, 3, 9, hair); box(cx - 1, headY + 3, 3, 1, hex('#ff4d6d')); box(cx, headY + 12, 1, 2, dark(hair)); }
+        if (H0 === 'cap') { box(hx, headY - 1, 9, 3, cap); box(hx + 1, headY - 2, 7, 1, cap); box(hx + 6, headY - 1, 3, 3, tone(cap, 0.8)); if (back) box(cx - 1, headY + 1, 3, 1, tone(cap, 0.6)); else box(hx - 1, headY + 2, 11, 1, tone(cap, 0.65)); }
+      }
+    }
+    if (P.sword !== undefined) { const ty = handF[1] + Math.cos(rad(P.sF + P.eF + P.sword + 90)) * 13, tx = handF[0] + side * 4; line(handF[0], handF[1], tx, ty, 2, hex('#c8d4f0')); line(handF[0], handF[1], tx, ty, 1, hex('#e8f0ff')); box(handF[0] - 1, handF[1] - 1, 3, 3, hex('#ffd23f')); }
+    // The cut comes straight at the viewer: a short bright flash beside the blade.
+    if (P.slash !== undefined) for (let j2 = 0; j2 < 5; j2++) { set(handF[0] + side * (5 + j2), handF[1] - 6 + j2 * 3, white); set(handF[0] + side * (6 + j2), handF[1] - 5 + j2 * 3, hex('#a8d8ff')); }
+    if (P.burst && !back) { const at = P.burst === 'fist' ? handF : [footF[0], footF[1] - 1]; for (let a = 0; a < 360; a += 45) { const r0 = 4, r1 = a % 90 ? 6 : 8; line(at[0] + Math.cos(rad(a)) * r0, at[1] + Math.sin(rad(a)) * r0, at[0] + Math.cos(rad(a)) * r1, at[1] + Math.sin(rad(a)) * r1, 1, a % 90 ? spark : white); } }
+    void handB; void footB;
+  } else {
   drawArm(AB, true);
   drawLeg(LB, true);
   // Hair that hangs behind the body.
@@ -127,12 +205,14 @@ export function drawBody(ch, move = 'idle', t = 0) {
   if (!robot && ch.hair === 'ponytail') { line(hx0, hy0 + 3, hx0 - 3 + swing, hy0 + 6, 2, hair); line(hx0 - 3 + swing, hy0 + 6, hx0 - 4 + swing * 2, hy0 + 11, 2, dark(hair)); }
   if (outfit === 'hoodie') box(hx0 - 1, hy0 + 7, 5, 4, dark(top));
   // Torso.
-  line(hx, hy, sh[0], sh[1] + 1, torsoW, top);
+  line(hx, hy, sh[0], sh[1] + 1, torsoW, top); line(hx - torsoW / 2 + 1, hy, sh[0] - torsoW / 2 + 1, sh[1] + 2, 2, dark(top));
+  if (outfit === 'tee' || outfit === 'shorts') line(hx + 1, hy - 7, sh[0] + 2, sh[1] + 4, 1, tone(top, 1.35));
+  if (outfit === 'hoodie') box(hx, hy - 6, 4, 3, dark(top));
   if (outfit === 'suit') { line(hx + 2, hy - 2, sh[0] + 2, sh[1] + 2, 1, hex('#f4f0ff')); line(hx + 2, hy - 4, sh[0] + 2, sh[1] + 3, 1, bottom); }
   if (outfit === 'gi' || outfit === 'armor') box(hx - torsoW / 2 + 0.5, hy - 2, torsoW, 2, outfit === 'gi' ? bottom : tone(top, 0.55));
   if (robot) { box(sh[0] - 1, sh[1] + 4, 4, 3, hex('#4cc9f0')); box(hx - torsoW / 2 + 0.5, hy - 1, torsoW, 2, tone(metal, 0.5)); }
   if (outfit === 'dress') for (let j = 0; j < 7; j++) box(hx - 3 - j * 0.5, hy - 2 + j, 7 + j, 1, j === 6 ? tone(top, 0.75) : top);
-  if (outfit === 'shorts' || outfit === 'tee') box(hx - torsoW / 2 + 0.5, hy - 1, torsoW, 2, bottom);
+  if (outfit === 'shorts' || outfit === 'tee') { box(hx - torsoW / 2 + 0.5, hy - 1, torsoW, 2, bottom); box(hx - torsoW / 2 + 0.5, hy - 1, torsoW, 1, tone(bottom, 0.6)); box(hx + 2, hy - 1, 1, 1, hex('#ffd23f')); }
   // Neck and head. No face: the front of the head is left plain.
   box(sh[0] - 1, sh[1] - 2, 3, 3, robot ? tone(metal, 0.5) : dark(skin));
   if (robot) {
@@ -140,12 +220,12 @@ export function drawBody(ch, move = 'idle', t = 0) {
     box(hx0 + 3, hy0 + 3, 7, 2, hex(ch.visor || '#4cc9f0'));
     box(hx0 + 4, hy0 - 4, 1, 4, tone(metal, 0.6)); box(hx0 + 3, hy0 - 5, 3, 2, hex(ch.visor || '#ff4d6d'));
   } else {
-    box(hx0 + 1, hy0, 7, 9, skin); box(hx0, hy0 + 1, 9, 7, skin);
+    box(hx0 + 1, hy0, 7, 9, skin); box(hx0, hy0 + 1, 9, 7, skin); box(hx0 + 3, hy0 + 4, 1, 2, dark(skin)); box(hx0 + 1, hy0 + 7, 6, 1, dark(skin));
     const H0 = ch.hair || 'short', cap = hex(ch.top || CLOTH_COLOURS[0]);
     if (H0 === 'afro') disc(hx0 + 4, hy0 + 2, 7, hair, (x, y) => !(x > hx0 + 3 && y > hy0 + 2) || y < hy0 + 1);
     else if (H0 === 'mohawk') { box(hx0 + 2, hy0 - 3, 6, 4, hair); box(hx0 + 1, hy0 - 1, 2, 2, hair); }
     else if (H0 !== 'bald') {
-      box(hx0 + 1, hy0 - 1, 7, 2, hair); box(hx0, hy0, 9, 2, hair); box(hx0 - 1, hy0 + 1, 3, 5, hair); box(hx0, hy0 + 2, 4, 1, hair);
+      box(hx0 + 1, hy0 - 1, 7, 2, hair); box(hx0, hy0, 9, 2, hair); box(hx0 - 1, hy0 + 1, 3, 5, hair); box(hx0, hy0 + 2, 4, 1, hair); box(hx0 + 3, hy0 - 1, 3, 1, tone(hair, 1.3)); box(hx0 - 1, hy0 + 4, 1, 2, dark(hair));
       if (H0 === 'spiky') for (let i = 0; i < 4; i++) { box(hx0 + i * 2, hy0 - 3, 1, 2, hair); box(hx0 + 1 + i * 2, hy0 - 2, 1, 1, hair); }
       if (H0 === 'bun') disc(hx0, hy0 - 1, 2.2, hair);
       if (H0 === 'long') box(hx0 - 1, hy0 + 1, 3, 9, hair);
@@ -168,6 +248,8 @@ export function drawBody(ch, move = 'idle', t = 0) {
     for (let a = 0; a < 360; a += 45) { const r0 = 2, r1 = a % 90 ? 4 : 6; line(bx + Math.cos(rad(a)) * r0, by + Math.sin(rad(a)) * r0, bx + Math.cos(rad(a)) * r1, by + Math.sin(rad(a)) * r1, 1, a % 90 ? spark : white); }
   }
   if ((move === 'run') && Math.abs(Math.sin(t * Math.PI * 2)) > 0.9) { box(hx - 9, GROUND - 2, 2, 1, white); box(hx - 12, GROUND - 3, 2, 2, tone(white, 0.8)); }
+  }
+  outline(data, W, H);
   if (P.flash) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; }
   if (P.zoom > 1.01) {
     const src = data.slice(), z = P.zoom, ax = HIP_X + 2, ay = GROUND - 26 - (z - 1) * 3;
@@ -223,7 +305,7 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
   const W = FACE_W, H = FACE_H, data = new Uint8ClampedArray(W * H * 4);
   const set = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255; };
   const box = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c); };
-  const robot = ch.body === 'robot';
+  const robot = ch.body === 'robot', woman = ch.body === 'woman', iris = hex(ch.eyes || '#5a3a22');
   const skin = hex(ch.skin || SKINS[1]), skinD = tone(skin, 0.82), hair = hex(ch.hairColour || HAIR_COLOURS[0]), hairD = tone(hair, 0.75), top = hex(ch.top || CLOTH_COLOURS[4]);
   const ink = hex('#1c1830'), white = [255, 255, 255], cx = 24, cy = 21;
   const inHead = (x, y, grow = 0) => { const ry = 13 + grow, rx = (y > cy ? 11 - ((y - cy) / 13) ** 2 * 4.5 : 11) + grow; return ((x - cx + 0.5) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1; };
@@ -236,7 +318,7 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
   if (style === 'bun') for (let y = 1; y < 11; y++) for (let x = 19; x < 29; x++) if ((x - 23.5) ** 2 + (y - 6) ** 2 <= 20) set(x, y, hair);
   for (let y = 38; y < H; y++) { const half = Math.min(22, 11 + (y - 38) * 2.2); for (let x = Math.round(cx - half); x < cx + half; x++) set(x, y, y === 38 ? tone(top, 1.25) : x > cx + half * 0.45 ? tone(top, 0.8) : top); }
   if (robot) { box(20, 34, 8, 5, tone(skin, 0.55)); box(22, 41, 4, 3, hex(ch.visor || '#4cc9f0')); }
-  else { box(20, 32, 8, 7, skinD); for (let j = 0; j < 4; j++) box(20 + j, 38 + j, 8 - j * 2, 1, skin); if (ch.outfit === 'hoodie') { box(12, 36, 6, 4, tone(top, 0.8)); box(30, 36, 6, 4, tone(top, 0.8)); } if (ch.outfit === 'suit') { box(23, 41, 2, 7, hex('#ff4d6d')); box(21, 40, 2, 3, white); box(25, 40, 2, 3, white); } }
+  else { box(20, 32, 8, 7, skinD); if (ch.outfit !== 'suit' && ch.outfit !== 'hoodie') { for (let j = 0; j < 3; j++) { set(19 - j, 38 + j, tone(top, 0.7)); set(28 + j, 38 + j, tone(top, 0.7)); } box(14, 44, 1, 4, tone(top, 0.8)); box(33, 44, 1, 4, tone(top, 0.7)); } for (let j = 0; j < 4; j++) box(20 + j, 38 + j, 8 - j * 2, 1, skin); if (ch.outfit === 'hoodie') { box(12, 36, 6, 4, tone(top, 0.8)); box(30, 36, 6, 4, tone(top, 0.8)); } if (ch.outfit === 'suit') { box(23, 41, 2, 7, hex('#ff4d6d')); box(21, 40, 2, 3, white); box(25, 40, 2, 3, white); } }
 
   if (robot) {
     const metal = hex(ch.metal || '#aab4c8'), screen = hex('#14203a');
@@ -245,14 +327,16 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
     box(23, 2, 2, 6, tone(metal, 0.6)); box(22, 0, 4, 3, hex(ch.visor || '#ff4d6d'));
     box(14, 13, 20, 17, screen); box(14, 13, 20, 1, tone(screen, 0.6));
   } else {
-    for (let y = 6; y < 36; y++) for (let x = 10; x < 38; x++) if (inHead(x, y)) set(x, y, x - cx > 7 - (y - cy) * 0.1 ? skinD : skin);
-    box(11, 20, 2, 5, skin); box(35, 20, 2, 5, skinD);
+    for (let y = 6; y < 36; y++) for (let x = 10; x < 38; x++) if (inHead(x, y)) set(x, y, x - cx > 7 - (y - cy) * 0.1 ? skinD : !inHead(x, y + 2) && y > 28 ? skinD : skin);
+    box(11, 20, 2, 5, skin); box(35, 20, 2, 5, skinD); box(12, 21, 1, 3, skinD); set(36, 22, tone(skin, 0.68));
+    // Nose and the shadow the chin drops on the neck.
+    box(24, 24, 1, 2, skinD); box(23, 26, 3, 1, skinD); set(22, 26, tone(skin, 1.12)); box(20, 34, 8, 2, tone(skin, 0.68));
     // Hair over the top of the head, with a fringe that differs by style.
     if (style !== 'bald') {
       const fringe = (x) => style === 'mohawk' ? (Math.abs(x - 23.5) < 4 ? 11 : 0) : style === 'spiky' ? 12 + ((x + 1) % 4 < 2 ? 2 : 0) : style === 'long' ? 11 + Math.abs(x - 17) * 0.35 : style === 'cap' ? 12 : style === 'afro' ? 12 + (x % 3 === 0 ? 1 : 0) : style === 'bun' || style === 'ponytail' ? 10 + Math.abs(x - 23.5) * 0.3 : 12 + (x > 24 ? (x - 24) * 0.25 : 0);
-      for (let y = 4; y < 22; y++) for (let x = 8; x < 40; x++) if (inHead(x, y, 1.2) && y <= fringe(x)) set(x, y, y < 8 ? tone(hair, 1.2) : hair);
+      for (let y = 4; y < 22; y++) for (let x = 8; x < 40; x++) if (inHead(x, y, 1.2) && y <= fringe(x)) set(x, y, y === 8 && x > 14 && x < 30 && style !== 'afro' ? tone(hair, 1.45) : y < 8 ? tone(hair, 1.2) : y >= fringe(x) - 0.99 ? hairD : (x * 3 + y) % 9 === 0 ? hairD : hair);
       if (style === 'mohawk') for (let y = 0; y < 8; y++) box(21, y, 6, 1, y % 3 === 0 ? tone(hair, 1.25) : hair);
-      if (style === 'spiky') for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) box(11 + i * 5 + j * 0.5, 7 - j + (i % 2), 4 - j, 1, hair);
+      if (style === 'spiky') for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) box(12 + i * 4 + j * 0.5, 9 - j + (i % 2), 4 - j, 1, hair);
       if (style === 'long') { for (let y = 12; y < 36; y++) { box(10, y, 2, 1, hair); box(36, y, 2, 1, hairD); } }
       if (style === 'cap') { const cap = top; for (let y = 3; y < 13; y++) for (let x = 9; x < 39; x++) if (inHead(x, y + 1, 1.6)) set(x, y, y > 10 ? tone(cap, 0.75) : cap); box(8, 12, 32, 2, tone(cap, 0.6)); box(4, 13, 14, 2, tone(cap, 0.6)); }
     }
@@ -268,9 +352,9 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
     if (r === 'smug') { box(x - 1, ey, 4, 1, eyeC); box(x, ey + 1, 2, 1, eyeC); return; }
     if (r === 'angry') { box(x - 1, ey, 3, 3, eyeC); set(x + (side < 0 ? 1 : -1), ey, robot ? hex('#14203a') : skin); return; }
     const look = r === 'thinking' ? 1 : 0;
-    if (!robot) box(x - 1, ey - 1, 4, 4, white);
-    box(x - 1 + look, ey - 1 - (look ? 0 : 0), 3, robot ? 4 : 3, eyeC);
-    if (!robot) set(x - 1 + look, ey - 1, white);
+    if (robot) { box(x - 1 + look, ey - 1, 3, 4, eyeC); return; }
+    box(x - 2, ey - 1, 5, 4, white); box(x - 2, ey - 2, 5, 1, ink); if (woman) { set(x + (side < 0 ? -3 : 3), ey - 2, ink); set(x + (side < 0 ? -3 : 3), ey - 3, ink); }
+    box(x - 1 + look, ey - 1, 3, 4, iris); box(x + look, ey, 1, 2, ink); set(x - 1 + look, ey - 1, white); box(x - 2, ey + 3, 5, 1, skinD);
   };
   eye(18, -1); eye(29, 1);
   const B = { neutral: [0, 0, 0], happy: [-0.25, 0.25, 1], laughing: [-0.25, 0.25, 2], angry: [0.6, -0.6, -1], sad: [-0.5, 0.5, 0], surprised: [0, 0, 3], smug: [0, -0.4, 0], worried: [-0.6, 0.6, 1], thinking: [0.3, -0.2, 0] }[r];
@@ -287,6 +371,7 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
   else if (r === 'worried') M([[-3, 0], [-2, -1], [-1, 0], [0, -1], [1, 0], [2, -1]]);
   else if (r === 'thinking') M([[0, 0], [1, 0], [2, 0]]);
   else M([[-2, 0], [-1, 0], [0, 0], [1, 0]]);
+  if (!robot && !open && r !== 'laughing' && r !== 'surprised') box(23, mouthY + 2, 3, 1, skinD);
   // Small extras that sell the feeling.
   if (!robot && (r === 'happy' || r === 'laughing')) { box(14, 26, 3, 1, hex('#ff8fa0')); box(31, 26, 3, 1, hex('#ff8fa0')); }
   if (r === 'sad' && !blink) { box(16, 25, 1, 3, hex('#7fd8ff')); set(16, 28, white); }
@@ -294,18 +379,19 @@ export function drawFace(ch, reaction = 'neutral', { talk = 0, blink = false } =
   if (r === 'angry') { const a = hex('#ff4d6d'); [[39, 6], [40, 6], [42, 6], [43, 6], [41, 8], [39, 10], [40, 10], [42, 10], [43, 10], [39, 7], [43, 7], [39, 9], [43, 9]].forEach(([x, y]) => set(x, y, a)); }
   if (r === 'thinking') { box(40, 8, 1, 1, white); box(42, 5, 2, 2, white); }
   if (r === 'surprised') { const y0 = hex('#ffd23f'); box(41, 3, 2, 5, y0); box(41, 9, 2, 2, y0); }
+  outline(data, W, H);
   return { w: W, h: H, data };
 }
 
 export const FACES = [
-  { name: 'Juno', body: 'woman', skin: SKINS[1], hair: 'long', hairColour: HAIR_COLOURS[4], outfit: 'hoodie', top: '#4cc9f0' },
-  { name: 'Pax', body: 'man', skin: SKINS[3], hair: 'short', hairColour: HAIR_COLOURS[0], outfit: 'tee', top: '#ffd23f' },
-  { name: 'Mika', body: 'woman', skin: SKINS[0], hair: 'bun', hairColour: HAIR_COLOURS[6], outfit: 'tee', top: '#b388ff' },
-  { name: 'Rex', body: 'man', skin: SKINS[4], hair: 'mohawk', hairColour: HAIR_COLOURS[9], outfit: 'tee', top: '#1c1830' },
-  { name: 'Ivy', body: 'woman', skin: SKINS[5], hair: 'afro', hairColour: HAIR_COLOURS[0], outfit: 'suit', top: '#3a3f5a' },
-  { name: 'Otto', body: 'man', skin: SKINS[2], hair: 'cap', hairColour: HAIR_COLOURS[1], outfit: 'hoodie', top: '#ff4d6d' },
-  { name: 'Nova', body: 'woman', skin: SKINS[2], hair: 'ponytail', hairColour: HAIR_COLOURS[3], outfit: 'tee', top: '#3ddc97' },
-  { name: 'Sol', body: 'man', skin: SKINS[0], hair: 'spiky', hairColour: HAIR_COLOURS[7], outfit: 'tee', top: '#ff9f1c' },
+  { name: 'Juno', eyes: '#3a8a5a', body: 'woman', skin: SKINS[1], hair: 'long', hairColour: HAIR_COLOURS[4], outfit: 'hoodie', top: '#4cc9f0' },
+  { name: 'Pax', eyes: '#3a2418', body: 'man', skin: SKINS[3], hair: 'short', hairColour: HAIR_COLOURS[0], outfit: 'tee', top: '#ffd23f' },
+  { name: 'Mika', eyes: '#4a6cf0', body: 'woman', skin: SKINS[0], hair: 'bun', hairColour: HAIR_COLOURS[6], outfit: 'tee', top: '#b388ff' },
+  { name: 'Rex', eyes: '#5a3a22', body: 'man', skin: SKINS[4], hair: 'mohawk', hairColour: HAIR_COLOURS[9], outfit: 'tee', top: '#1c1830' },
+  { name: 'Ivy', eyes: '#2a1c18', body: 'woman', skin: SKINS[5], hair: 'afro', hairColour: HAIR_COLOURS[0], outfit: 'suit', top: '#3a3f5a' },
+  { name: 'Otto', eyes: '#6a4a2a', body: 'man', skin: SKINS[2], hair: 'cap', hairColour: HAIR_COLOURS[1], outfit: 'hoodie', top: '#ff4d6d' },
+  { name: 'Nova', eyes: '#3a9ad8', body: 'woman', skin: SKINS[2], hair: 'ponytail', hairColour: HAIR_COLOURS[3], outfit: 'tee', top: '#3ddc97' },
+  { name: 'Sol', eyes: '#8a5cf0', body: 'man', skin: SKINS[0], hair: 'spiky', hairColour: HAIR_COLOURS[7], outfit: 'tee', top: '#ff9f1c' },
   { name: 'Bolt', body: 'robot', skin: '#aab4c8', metal: '#aab4c8', visor: '#4cc9f0', top: '#3a3f5a' },
   { name: 'Clank', body: 'robot', skin: '#e0a040', metal: '#e0a040', visor: '#3ddc97', top: '#8a5a36' },
 ];

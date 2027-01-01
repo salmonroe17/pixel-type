@@ -1,4 +1,4 @@
-import { CAST, FACES, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
+import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -1137,7 +1137,7 @@ requestAnimationFrame(tick);
 // ---- Characters and dialogue: two more tabs inside the Illustration view ----
 let artTab = localStorage.getItem('pixel-type-art-tab') || 'library';
 const person = { ...CAST[0] };
-let personMove = CAST[0].move, peopleCards = [], peopleShown = -1;
+let personMove = CAST[0].move, personView = localStorage.getItem('pixel-type-char-view') || 'side', peopleCards = [], peopleShown = -1;
 const talk = { who: 0, text: 'We won! Thanks for the help.', react: 'auto', t0: -1e6, line: null, name: null };
 function showArtTab() { $('art-lib').hidden = artTab !== 'library'; $('art-chars').hidden = artTab !== 'characters'; $('art-talk').hidden = artTab !== 'dialogue'; }
 function colourPicks(box, colours, get, set) {
@@ -1147,6 +1147,7 @@ function colourPicks(box, colours, get, set) {
 function buildPeople() {
   const again = () => { peopleShown = -1; for (const r of refreshers) r(); };
   segmented($('art-tabs'), [['library', 'Library'], ['characters', 'Characters'], ['dialogue', 'Dialogue']], () => artTab, (v) => { artTab = v; localStorage.setItem('pixel-type-art-tab', v); showArtTab(); again(); });
+  segmented($('char-view'), VIEWS.map((o) => [o.id, o.name]), () => personView, (v) => { personView = v; localStorage.setItem('pixel-type-char-view', v); again(); });
   segmented($('char-body'), BODIES.map((o) => [o.id, o.name]), () => person.body, (v) => { person.body = v; again(); });
   dropdown($('char-move'), () => MOVES, () => personMove, (v) => { personMove = v; again(); });
   dropdown($('char-hair'), () => HAIRS, () => person.hair || 'short', (v) => { person.hair = v; again(); });
@@ -1184,9 +1185,9 @@ function peopleStep(now) {
   peopleShown = f;
   if (artTab === 'characters') {
     const at = (m) => ((f / 12) / MOVE_SECONDS[m]) % 1;
-    const im = drawBody(person, personMove, at(personMove));
+    const im = drawBody(person, personMove, at(personMove), personView);
     draw($('char-canvas'), im.data, im.w, im.h);
-    for (const k of peopleCards) { const c = drawBody(k.c, k.c.move, at(k.c.move)); draw(k.canvas, c.data, c.w, c.h); }
+    for (const k of peopleCards) { const c = drawBody(k.c, k.c.move, at(k.c.move), personView); draw(k.canvas, c.data, c.w, c.h); }
     return;
   }
   // Dialogue: the line types itself out, the mouth moves while it does, and the face is chosen from the words.

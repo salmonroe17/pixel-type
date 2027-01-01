@@ -319,3 +319,18 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 16px; border-radius
 .talk-stage canvas { height: 92%; width: auto; margin-left: 4%; }
 .talk-box { position: absolute; left: 3%; right: 3%; bottom: 4%; min-height: 26%; padding: 14px 18px; background: #14102ae6; border: 4px solid var(--ink); box-shadow: 0 0 0 3px var(--text); display: grid; gap: 10px; align-content: start; }
 .talk-name { color: var(--yellow); }
+
+/* Characters and Dialogue: the result on the left, every control in a sidebar, all on one screen. */
+.people { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; height: calc(100vh - 182px); min-height: 380px; }
+.people-main { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px; min-height: 0; min-width: 0; }
+.people .detail-stage { aspect-ratio: auto; height: 100%; min-height: 0; }
+.people .detail-side { overflow-y: auto; align-content: start; gap: 10px; padding: 14px; }
+.people .row { grid-template-columns: 78px minmax(0, 1fr); margin-top: 0; }
+.people .char-grid { margin-top: 0; }
+.people-main .char-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 4px; }
+.people-main .char-card span { overflow: hidden; max-width: 100%; }
+@media (max-width: 1350px) { .people-main .char-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .people-main .char-card canvas { width: 60%; } }
+#art-talk .row:first-child { grid-template-columns: 1fr; gap: 6px; }
+#art-talk .row:first-child input { grid-column: 1; }
+.people-main .char-card { padding: 6px 4px; }
+@media (max-width: 700px) { .people { grid-template-columns: 1fr; height: auto; } .people .detail-stage { aspect-ratio: 16 / 9; height: auto; } }

@@ -91,6 +91,7 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D56 | Scenes keep moving after they arrive. Shared motion layers in `LIFE` (`src/scenes.js`: drifting land, wind sway, birds, shooting stars, dust, fireflies, flickering windows, a tiny battle at the castle) cover the 35 scenes that stood still; Big surf redrawn without its lip; water in Lagoon huts and Icebergs rolls; lily pads drift; Binary star orbits; the neon street rushes at you | 2026-12-31 |
 | D57 | The Illustration view plays each scene's own loop with no entrance by default; an Entrance choice at the top turns one on. New entrance: Grow | 2026-12-31 |
 | D58 | Characters, first version (`src/characters.js`): 12 faceless body characters (men, women, robots; 9 hair styles, 7 outfits, colours) with 10 moves, and 10 face portraits with 9 reactions chosen from the line of speech. Two new tabs inside Illustration: Characters and Dialogue. Not built yet: exporting them, putting them in clips, battle scenes, speech bubbles | 2026-12-31 |
+| D59 | Characters and Dialogue show the result on the left and every control in a sidebar, on one screen. Body characters have side, front and back views for every move; bodies and faces got a detail pass (outline, shading, clothing details, coloured eyes, noses, hair shine) | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

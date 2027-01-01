@@ -54,9 +54,13 @@
     <div class="masonry" id="art-grid"></div>
     </div>
     <div id="art-chars" hidden>
-      <div class="icon-detail">
-        <div class="detail-stage char-stage"><canvas id="char-canvas" class="pix"></canvas></div>
+      <div class="people">
+        <div class="people-main">
+          <div class="detail-stage char-stage"><canvas id="char-canvas" class="pix"></canvas></div>
+          <div class="char-grid" id="char-grid"></div>
+        </div>
         <div class="detail-side">
+          <div class="row"><label>View</label><div class="seg" id="char-view" role="group"></div></div>
           <div class="row"><label>Body</label><div class="seg" id="char-body" role="group"></div></div>
           <div class="row"><label>Move</label><div class="dd" id="char-move"></div></div>
           <div class="row"><label>Hair</label><div class="dd" id="char-hair"></div></div>
@@ -67,10 +71,9 @@
           <div class="row"><label>Bottom</label><div class="picks" id="char-bottom"></div></div>
         </div>
       </div>
-      <div class="char-grid" id="char-grid"></div>
     </div>
     <div id="art-talk" hidden>
-      <div class="icon-detail">
+      <div class="people">
         <div class="detail-stage talk-stage">
           <canvas id="talk-canvas" class="pix"></canvas>
           <div class="talk-box"><div class="talk-name" id="talk-name"></div><div class="talk-line" id="talk-line"></div></div>
