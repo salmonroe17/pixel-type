@@ -102,7 +102,7 @@ function glyph(font, ch) {
 export const fontH = (font) => caps(FONTS[font]).h;
 
 export class Cv {
-  constructor(w, h) { this.w = w; this.h = h; this.px = new Uint8ClampedArray(w * h * 4); this.words = null; this.spy = null; }
+  constructor(w, h) { this.w = w; this.h = h; this.px = new Uint8ClampedArray(w * h * 4); this.words = null; this.spy = null; this.iconSpy = null; }
   // Every string a piece draws passes through here, so its words can be listed (spy) and swapped for your own (words).
   say(str) {
     str = String(str);
@@ -172,8 +172,16 @@ export class Cv {
     }
     return w;
   }
+  // Every icon a piece draws passes through here, so its icons can be listed (iconSpy) and swapped
+  // for any other. A swap is kept with the words, as the pair ['icon:heart', 'star'].
+  swap(id) {
+    if (this.iconSpy) this.iconSpy.add(id);
+    if (this.words) for (const [from, to] of this.words) if (from === `icon:${id}` && ICONS[to]) return to;
+    return id;
+  }
   // One of the app's own 12 by 12 icons in one colour.
   icon(id, x, y, c, s = 1) {
+    id = this.swap(id);
     const bm = ICONS[id]?.bm;
     if (!bm) return;
     x = Math.round(x); y = Math.round(y);
@@ -181,6 +189,7 @@ export class Cv {
   }
   // A coloured icon version ('heart@3s@ff4d6d') or a picture ('pic-rocket').
   art(full, x, y, s = 1) {
+    if (!PICTURES[full]) { const at = full.indexOf('@'), base = at < 0 ? full : full.slice(0, at); if (ICONS[base]) full = this.swap(base) + (at < 0 ? '' : full.slice(at)); }
     const a = PICTURES[full] || iconArt(full);
     if (!a) return 0;
     x = Math.round(x); y = Math.round(y);
@@ -241,6 +250,12 @@ export function uiLabels(item, th) {
   }
   const kept = [...seen].filter(([s, n]) => n >= 8 && s.length >= 2 && /[A-Za-z]/.test(s)).map(([s]) => s);
   return kept.filter((s) => !kept.some((o) => o !== s && o.startsWith(s)));
+}
+// The icons a piece draws, in the order they first show.
+export function uiIcons(item, th) {
+  const seen = new Set();
+  for (let f = 0; f < 300; f += 4) { const c = new Cv(item.w, item.h); c.iconSpy = seen; item.draw(c, f, th); }
+  return [...seen].filter((id) => ICONS[id]);
 }
 // `words` is a list of [shown, yours] pairs.
 export function renderUi(item, f, th, words = null) {

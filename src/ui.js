@@ -5,7 +5,7 @@ import { STEPPERS, BULLETS, TIMELINES } from './ui-steps.js';
 import { BARS, LINES, PIES, MORE_GRAPHS } from './ui-graphs.js';
 import { CARDS, BUTTONS, CALLOUTS, BADGES, PROGRESS, STATS, TABLES, BUBBLES, RATINGS, COUNTERS } from './ui-parts.js';
 
-export { UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, UI_DISPLAY_FONTS, UI_HEAD_FONTS, BORDERS as UI_BORDERS, SHADOWS as UI_SHADOWS } from './ui-kit.js';
+export { UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, uiIcons, UI_DISPLAY_FONTS, UI_HEAD_FONTS, BORDERS as UI_BORDERS, SHADOWS as UI_SHADOWS } from './ui-kit.js';
 
 const SMALL = [120, 80];
 

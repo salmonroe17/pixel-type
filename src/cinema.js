@@ -142,7 +142,7 @@ export function drawShot(t, settings = {}) {
   });
   const ROWS = 30, dense = 0.45 + o.flowers * 1.1;
   for (let r = 0; r < ROWS; r++) {
-    if (r === 3) drawFigures();
+    if (r === 3 && o.people !== 0) drawFigures();
     const u = (r / (ROWS - 1)) ** 1.7, size = 0.9 + u * 7.5, gap = Math.max(2.2, size * 2.1 / dense), par = 0.3 + u * 1.1, far = clamp((1 - u) * hz);
     const count = Math.ceil((W + 80) / gap) + 2, shift = cam * par;
     for (let i = 0; i < count; i++) {
@@ -203,7 +203,7 @@ export function drawShot(t, settings = {}) {
       // cloud shadows sliding over the field, and each figure's long shadow falling toward us
       const gy = groundAt[x], depth = clamp((y - gy) / (H - gy)), wxg = (x - W / 2 + cam * (0.3 + depth)) / (0.35 + depth * 1.3);
       if (noise(wxg / 60 + ts * 0.08 * wind, 2.2 / (0.2 + depth) + 7) > 0.56) u = 0.45;
-      for (const [fx, fy] of feet) {
+      for (const [fx, fy] of o.people === 0 ? [] : feet) {
         const v = (y - fy + 2) / shadowLen;
         if (v < 0 || v > 1) continue;
         const mid = fx + (fx - sx) * 0.5 * v * (1 - o.height * 0.7);

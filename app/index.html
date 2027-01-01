@@ -14,13 +14,20 @@
     <nav class="views" id="views">
       <button data-go="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
       <button data-go="editor" aria-label="Editor" title="Editor"><i class="ph ph-sliders-horizontal"></i></button>
-      <button data-go="illustrations" aria-label="Illustration" title="Illustration"><i class="ph ph-image"></i></button>
       <button data-go="saved" aria-label="Saved" title="Saved"><i class="ph ph-heart"></i></button>
     </nav>
-    <nav class="views" id="cine-views" hidden></nav>
+    <nav class="views" id="cine-views" hidden>
+      <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
+      <button data-tab="saved" aria-label="Saved shots" title="Saved shots"><i class="ph ph-heart"></i></button>
+    </nav>
+    <nav class="views" id="art-views" hidden>
+      <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
+      <button data-tab="saved" aria-label="Saved illustrations" title="Saved illustrations"><i class="ph ph-heart"></i></button>
+    </nav>
     <nav class="views" id="ui-views" hidden>
       <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
       <button data-tab="system" aria-label="Design system" title="Design system"><i class="ph ph-sidebar"></i></button>
+      <button data-tab="saved" aria-label="Saved" title="Saved"><i class="ph ph-heart"></i></button>
     </nav>
     <nav class="views" id="icon-views" hidden>
       <button data-tab="library" aria-label="All icons" title="All icons"><i class="ph ph-shapes"></i></button>
@@ -59,12 +66,25 @@
     <button class="btn" id="more"><i class="ph ph-caret-down"></i><span>View more</span></button>
   </div>
 
-  <div class="view icons-view" data-view="illustrations">
-    <div class="filters" id="art-tabs" role="group"></div>
-    <div id="art-lib">
-    <div class="filters" id="art-filters" role="group"></div>
-    <div class="art-tools"><label>Entrance</label><div class="seg" id="art-in" role="group"></div></div>
-    <div class="masonry" id="art-grid"></div>
+  <div class="view icons-view" data-view="illustrations" hidden>
+    <div id="art-browse">
+      <div class="filters" id="art-filters" role="group"></div>
+      <div class="masonry" id="art-grid"></div>
+      <div class="gif-none" id="art-none" hidden>No saved illustrations yet.</div>
+    </div>
+    <div id="art-detail" hidden>
+    <div class="detail-head">
+      <button class="icon-btn" id="art-back" aria-label="Back to the gallery"><i class="ph ph-arrow-left"></i></button>
+      <h2 id="art-name"></h2>
+      <span class="detail-kind" id="art-kind"></span>
+      <span class="detail-fav" id="art-fav"></span>
+    </div>
+    <div class="people" id="art-scene">
+      <div class="detail-stage art-stage"><canvas id="art-canvas" class="pix"></canvas></div>
+      <div class="detail-side">
+        <div class="row" id="art-in-row"><label>Entrance</label><div class="dd" id="art-in"></div></div>
+        <button type="button" class="btn primary" id="art-use"><i class="ph ph-arrow-square-out"></i><span id="art-use-label"></span></button>
+      </div>
     </div>
     <div id="art-chars" hidden>
       <div class="people">
@@ -97,6 +117,7 @@
           <div class="char-grid faces" id="talk-cast"></div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 
@@ -185,6 +206,7 @@
       <section>
         <h2>Icon <span id="icon-name"></span></h2>
         <div class="tiles" id="icons"></div>
+        <button type="button" class="btn" id="icons-all"><i class="ph ph-shapes"></i><span>All icons in Pixel Icons</span></button>
         <div class="row" id="icon-pos-row"><label>Position</label><div class="seg" id="icon-pos" role="group"></div></div>
       </section>
     </div>
@@ -199,6 +221,7 @@
         <h2>Scenery <span id="scenery-name"></span></h2>
         <div class="row"><label>Entrance</label><div class="seg" id="scene-in" role="group"></div></div>
         <div class="cards three" id="sceneries"></div>
+        <button type="button" class="btn" id="scenes-all"><i class="ph ph-image"></i><span>All scenes in Pixel Illustration</span></button>
       </section>
       <section>
         <h2>Effects <span id="fx-count"></span></h2>
@@ -355,9 +378,21 @@
   </div>
 
   <div class="view icons-view" data-view="cinema" hidden>
-    <div class="cine" id="cine-make">
-      <div class="detail-stage cine-stage"><canvas id="cine-canvas" class="pix" width="480" height="200"></canvas></div>
-      <div id="cine-sides"></div>
+    <div id="cine-browse">
+      <div class="filters" id="cine-filters" role="group"></div>
+      <div class="masonry cine-wall" id="cine-wall"></div>
+      <div class="gif-none" id="cine-none" hidden>No saved shots yet.</div>
+    </div>
+    <div id="cine-detail" hidden>
+      <div class="detail-head">
+        <button class="icon-btn" id="cine-back" aria-label="Back to the gallery"><i class="ph ph-arrow-left"></i></button>
+        <h2 id="cine-name"></h2>
+        <span class="detail-fav" id="cine-fav"></span>
+      </div>
+      <div class="cine" id="cine-make">
+        <div class="detail-stage cine-stage"><canvas id="cine-canvas" class="pix" width="480" height="200"></canvas></div>
+        <div id="cine-sides"></div>
+      </div>
     </div>
   </div>
 
@@ -365,10 +400,11 @@
     <div class="ui-wall" id="ui-wall" hidden>
       <div class="filters" id="ui-filters" role="group"></div>
       <div class="ui-pins" id="ui-pins"></div>
+      <div class="gif-none" id="ui-none" hidden>No saved pieces yet.</div>
     </div>
     <div class="ui-detail" id="ui-detail" hidden>
       <div class="ui-detail-main">
-        <div class="detail-head"><button class="icon-btn" id="ui-back" aria-label="Back to the gallery"><i class="ph ph-arrow-left"></i></button><h2 id="ui-detail-name"></h2><span id="ui-detail-kind"></span></div>
+        <div class="detail-head"><button class="icon-btn" id="ui-back" aria-label="Back to the gallery"><i class="ph ph-arrow-left"></i></button><h2 id="ui-detail-name"></h2><span id="ui-detail-kind"></span><span class="detail-fav" id="ui-detail-fav"></span></div>
         <div class="ui-stage" id="ui-stage"><canvas id="ui-detail-canvas" class="pix"></canvas></div>
       </div>
       <div class="detail-side ui-detail-side">
@@ -380,6 +416,8 @@
         <div class="row"><label>Lead colour</label><div class="seg" id="ui-d-rot" role="group"></div></div>
         <div class="ui-h">Words</div>
         <div class="ui-words" id="ui-words"></div>
+        <div class="ui-h" id="ui-icons-h">Icons</div>
+        <div id="ui-icons"></div>
         <button type="button" class="btn" id="ui-d-reset"><i class="ph ph-arrow-counter-clockwise"></i><span>Reset</span></button>
         <div class="ui-h">Export</div>
         <div class="row"><label>Background</label><div class="seg" id="ui-x-bg" role="group"></div></div>
@@ -407,6 +445,7 @@
     <button type="button" id="foot-cine">Pixel Cinema</button>
     <button type="button" id="foot-ui">Pixel UI</button>
     <button type="button" id="foot-icons">Pixel Icons</button>
+    <button type="button" id="foot-art">Pixel Illustration</button>
     <a href="https://github.com/salmonroe17/pixel-type" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i>GitHub</a>
   </footer>
 

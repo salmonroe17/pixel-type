@@ -90,7 +90,7 @@ export function drawRain(t, settings = {}) {
   // Where the fight has got to.
   const ft = (ts * (0.5 + o.pace)) % FIGHT, perFrame = (0.5 + o.pace) / CINE_FPS;
   let bi = 0, bt = ft; while (bt >= BEATS[bi].d) { bt -= BEATS[bi].d; bi++; }
-  const beat = BEATS[bi], u = bt / beat.d, blow = beat.hit, sinceHit = blow ? Math.round((u - blow.at) * beat.d / perFrame) : -99;
+  const beat = BEATS[bi], u = bt / beat.d, blow = o.people === 0 ? null : beat.hit, sinceHit = blow ? Math.round((u - blow.at) * beat.d / perFrame) : -99;
   const weary = clamp((bi - 6) / 16);   // they slump more as the fight goes on
   // Lightning: now and then a strike, which flickers over six frames.
   const gapS = 9 - 7 * o.lightning, strike = Math.floor(ts / gapS), fl = o.lightning > 0.02 ? Math.round((ts - (strike * gapS + hash(strike, 4) * gapS * 0.6)) * CINE_FPS) : -1;
@@ -171,7 +171,7 @@ export function drawRain(t, settings = {}) {
   const fighters = [{ who: A, id: 'a', move: beat.a, x: slide(beat.ax, 'a', beat.a), flip: beat.turn === 'a' }, { who: B, id: 'b', move: beat.b, x: slide(beat.bx, 'b', beat.b), flip: true }];
   const glowAt = (x) => lamps.reduce((s, l) => Math.max(s, l.on * Math.exp(-Math.abs(x - l.x) / 80)), 0);
   const splashes = [], puffs = [];
-  for (const f of fighters) {
+  for (const f of o.people === 0 ? [] : fighters) {
     const { who, move, x: fx, flip } = f, struck = blow && blow.on === f.id && blow.kind !== 'block' && sinceHit >= 0 && sinceHit < 2;
     // a knocked-down fighter in a "late" beat stands guard until the blow arrives
     const shown = beat.late && blow.on === f.id && u < blow.at ? 'guard' : move, local = beat.late && blow.on === f.id ? clamp((u - blow.at) / (1 - blow.at)) : u;
@@ -273,6 +273,8 @@ export function drawRain(t, settings = {}) {
     const jx = Math.round([3, -2, 2, -1][jolt[0]] * o.shake * jolt[1]), jy = Math.round([-2, 2, -1, 0][jolt[0]] * o.shake * jolt[1]), src = data.slice();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = (clamp(y - jy, 0, H - 1) * W + clamp(x - jx, 0, W - 1)) * 4, p = (y * W + x) * 4; data[p] = src[s]; data[p + 1] = src[s + 1]; data[p + 2] = src[s + 2]; }
   }
+  // `only: 'people'` leaves just the fighters, on a see-through frame, for use as a piece elsewhere
+  if (o.only === 'people') for (let i = 0; i < W * H; i++) if (layer[i] !== FIG_L) data[i * 4 + 3] = 0;
   cineLens(data, o);
   return data;
 }

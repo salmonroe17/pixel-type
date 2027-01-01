@@ -1,10 +1,11 @@
-import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
+import { CAST, FACES, VIEWS, BODIES, BODY_W, BODY_H, FACE_W, FACE_H, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
 import { shrinkGif, reduceGif, writeGif, GIF_SHAPES, GIF_TINTS } from '/src/gif.js';
 import { GIPHY_HOME, GIPHY_MORE, giphySmall } from '/src/giphy.js';
 import { drawShot, CINE_W, CINE_H, CINE_FPS, CINE_DEFAULTS, CINE_MOODS } from '/src/cinema.js';
 import { drawRain, RAIN_DEFAULTS, RAIN_GRADES } from '/src/cinema-rain.js';
 import { ICON_TOPICS, iconTopic } from '/src/icon-topics.js';
-import { UI_NAV, UI_PAGES, UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, UI_DISPLAY_FONTS, UI_HEAD_FONTS, UI_BORDERS, UI_SHADOWS } from '/src/ui.js';
+import { ART, ART_FPS } from '/src/art.js';
+import { UI_NAV, UI_PAGES, UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, uiIcons, UI_DISPLAY_FONTS, UI_HEAD_FONTS, UI_BORDERS, UI_SHADOWS } from '/src/ui.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -19,6 +20,37 @@ let myText = localStorage.getItem(MY_KEY) || '';
 const FAV_KEY = 'pixel-type-favourites';
 let favs = [];   // what the hearts have kept: looks, icons and illustrations
 try { favs = JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { /* none saved */ }
+// A tool's hearts: a list of keys kept in the browser, and the heart buttons that show and change it.
+function keeper(storeKey, seed = []) {
+  let list = null;
+  try { list = JSON.parse(localStorage.getItem(storeKey)); } catch { /* none saved */ }
+  if (!Array.isArray(list)) list = seed;
+  let hearts = [];
+  return {
+    has: (key) => list.includes(key),
+    heart(key, name, after) {
+      const icon = el('i'), fav = el('button', { type: 'button', className: 'fav' }, icon);
+      const paint = () => {
+        const on = list.includes(key);
+        fav.setAttribute('aria-pressed', String(on));
+        fav.setAttribute('aria-label', on ? `Remove ${name} from Saved` : `Save ${name}`);
+        icon.className = on ? 'ph-fill ph-heart' : 'ph ph-heart';
+      };
+      paint();
+      fav.onclick = (e) => {
+        e.stopPropagation();
+        list = list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+        localStorage.setItem(storeKey, JSON.stringify(list));
+        hearts = hearts.filter((h) => h.fav.isConnected || h.fav === fav);
+        for (const h of hearts) if (h.key === key) h.paint();
+        if (after) after();
+      };
+      fav.onkeydown = (e) => e.stopPropagation();
+      hearts.push({ key, fav, paint });
+      return fav;
+    },
+  };
+}
 
 let state = normalize(DEFAULTS);
 try { state = normalize(JSON.parse(localStorage.getItem(SAVE_KEY)) || DEFAULTS); } catch { /* start fresh */ }
@@ -448,8 +480,8 @@ function showView(name) {
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
   for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
   // Pixel Gif is its own small app: its own name and tabs in the top bar.
-  $('views').hidden = ['gif', 'cinema', 'ui', 'icons'].includes(name); $('gif-views').hidden = name !== 'gif'; $('cine-views').hidden = name !== 'cinema'; $('icon-views').hidden = name !== 'icons'; $('ui-views').hidden = name !== 'ui'; brandShown = -1;
-  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : name === 'cinema' ? 'Pixel Cinema' : name === 'ui' ? 'Pixel UI' : name === 'icons' ? 'Pixel Icons, open all icons' : 'Pixel Type, open the gallery');
+  $('views').hidden = ['gif', 'cinema', 'ui', 'icons', 'illustrations'].includes(name); $('gif-views').hidden = name !== 'gif'; $('cine-views').hidden = name !== 'cinema'; $('icon-views').hidden = name !== 'icons'; $('ui-views').hidden = name !== 'ui'; $('art-views').hidden = name !== 'illustrations'; brandShown = -1;
+  $('brand').setAttribute('aria-label', `${{ gif: 'Pixel Gif', cinema: 'Pixel Cinema', ui: 'Pixel UI', icons: 'Pixel Icons', illustrations: 'Pixel Illustration' }[name] || 'Pixel Type'}, open the gallery`);
   localStorage.setItem('pixel-type-view', name);
   $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
   $('mytext-bar').hidden = name === 'saved' || $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
@@ -458,7 +490,7 @@ function showView(name) {
   if (name === 'editor') { dirty = true; restart(); }
 }
 for (const b of $('views').children) b.onclick = () => showView(b.dataset.go);
-$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else if (view === 'icons') showIconsTab('library'); else if (view === 'ui') showUiTab('gallery'); else if (view !== 'cinema') showView('gallery'); };
+$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else if (view === 'icons') showIconsTab('library'); else if (view === 'ui') showUiTab('gallery'); else if (view === 'cinema') showCineTab('gallery'); else if (view === 'illustrations') showArtTab('gallery'); else showView('gallery'); };
 
 // ---------- playground: pixels that dodge the pointer ----------
 
@@ -639,7 +671,7 @@ function iconCard(icon, v) {
   const c = el('canvas'), art = artOf(icon, v);
   paintArt(c, art, 4);
   const fav = favButton(`art:${v ? versionId(icon.id, v) : icon.id}`, icon.name, { type: icon.bm ? 'icon' : 'illustration', icon: icon.id, v });
-  const b = el('div', { className: 'gcard icard', tabIndex: 0 }, el('span', { className: 'art' }, c), el('span', { className: 'cap', textContent: icon.name }), fav);
+  const b = el('div', { className: 'gcard icard', tabIndex: 0 }, el('span', { className: 'art' }, c), el('div', { className: 'cap' }, el('span', { textContent: icon.name }), fav));
   let timer = 0;
   b.onpointerenter = () => {
     let n = 0;
@@ -726,62 +758,134 @@ $('detail-scatter').onclick = () => {
   showTab('scene'); showView('editor');
 };
 
-// ---------- illustration library: the pictures and every scene, each with a way to arrive ----------
+// ---------- Pixel Illustration: a wall of every scene, sky, effect, film backdrop, character and face ----------
 
-const ART_FILTERS = [['all', 'All'], ['pictures', 'Pictures'], ['nature', 'Nature'], ['water', 'Water'], ['space', 'Space'], ['city', 'City'], ['castles', 'Castles']];
-let artFilter = localStorage.getItem('pixel-type-art-filter') || 'all', artBuilt = false, artCards = [];
+const ART_KINDS = [['rooms', 'Rooms'], ['worlds', 'Worlds'], ['objects', 'Objects'], ['creatures', 'Creatures'], ['nature', 'Nature'], ['water', 'Water'], ['space', 'Space'], ['city', 'City'], ['castles', 'Castles'], ['skies', 'Skies'], ['effects', 'Effects'], ['cinema', 'Cinema'], ['people', 'People'], ['faces', 'Faces']];
+const artKindName = (id) => ART_KINDS.find(([k]) => k === id)[1];
+// Scenes hearted before Pixel Illustration had its own Saved come along.
+const artKeep = keeper('pixel-type-art-saved', favs.filter((f) => f.scenery).map((f) => f.key));
+let artFilter = 'all', artTabNow = 'gallery', artBuilt = false, artList = [], artOpen = null, artHover = null, artShown = -1;
+let artIn = localStorage.getItem('pixel-type-art-in') || 'none';
 // Each scene is shown under the sky of a look that uses it.
 const artSky = (id) => LOOKS.find((l) => l.scenery === id)?.sky || 'dusk';
-const artItems = () => [
-  ...PICTURE_LIST.map((p) => ({ kind: 'pictures', picture: p })),
-  ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => ({ kind: sceneKind(x.id), name: x.name, scenery: x.id, sky: artSky(x.id) })),
-];
-// A scene card: still until the pointer is on it, then the scene rises in and plays.
-function sceneCard(item, list) {
-  const W = 240, H = 135;
-  const spec = normalize({ text: '', bg: '#1a1433', sky: item.sky, scenery: item.scenery, sceneIn: artIn, width: W, height: H, pixel: 1, timing: { in: artIn === 'none' ? 0 : 0.9, hold: 3600, out: 0 } });
-  const canvas = el('canvas');
-  draw(canvas, renderStill(spec), W, H);
-  const card = { canvas, spec, W, H, frames: clipInfo(spec).frames, playing: false, auto: false, t0: 0, shown: -1 };
-  list.push(card);
-  const fav = favButton(`scene:${item.scenery}`, item.name, { type: 'illustration', scenery: item.scenery, sky: item.sky });
-  const b = el('div', { className: 'gcard', tabIndex: 0 }, canvas, el('div', { className: 'cap' }, el('span', { textContent: item.name }), fav));
-  b.onpointerenter = () => { card.playing = true; card.t0 = performance.now(); };
-  b.onpointerleave = () => { card.playing = false; draw(canvas, renderStill(spec), W, H); card.shown = -1; };
-  return asButton(b, () => {
-    change(() => { state.scenery = item.scenery; if (state.sky === 'none') state.sky = item.sky; state.sceneIn = artIn; needColour(); }, { replay: true });
-    showTab('scene'); showView('editor');
-  });
+const artSpec = (extra, w, h) => normalize({ text: '', bg: '#1a1433', width: w, height: h, pixel: 1, timing: { in: 0, hold: 3600, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' }, ...extra });
+const useInType = (fn, tabName) => () => { change(() => { fn(); needColour(); }, { replay: true }); showTab(tabName); showView('editor'); };
+// A piece drawn by the engine: a card-sized clip, and a larger one for its detail view (a scene can arrive with an entrance there).
+function engineArt(key, name, kind, extra, h, use, entrance = false) {
+  const spec = artSpec(extra, 240, h);
+  let bigFor = null, big = null;
+  return {
+    key, name, kind, w: 240, h, fps: spec.fps, use, entrance,
+    still: () => renderStill(spec), frame: (f) => renderFrame(spec, f % 9000),
+    detail() {
+      const arrive = entrance && artIn !== 'none', k = arrive ? artIn : '';
+      if (bigFor !== k) {
+        bigFor = k;
+        const sp = artSpec({ ...extra, ...(arrive ? { sceneIn: artIn, timing: { in: 0.9, hold: 6, out: 0 } } : {}) }, 320, Math.round(h * 4 / 3)), n = clipInfo(sp).frames;
+        big = { w: 320, h: sp.height, frame: (f) => renderFrame(sp, arrive ? Math.min(f % (n + 12), n - 1) : f % 9000) };
+      }
+      return big;
+    },
+  };
 }
-// The library plays each scene's own motion; an entrance is a choice at the top.
-let artIn = localStorage.getItem('pixel-type-art-in') || 'none';
+// A piece that draws itself: film backdrops, characters and faces.
+const ownArt = (key, name, kind, w, h, fps, frame, more = {}) => { const it = { key, name, kind, w, h, fps, frame, still: () => frame(more.at || 0), detail: () => it, ...more }; return it; };
+const openShotWith = (id, set) => () => { const shot = CINE_SHOTS.find((x) => x.id === id); Object.assign(shot.set, set); localStorage.setItem(shot.key, JSON.stringify(shot.set)); showCineTab('gallery'); showView('cinema'); openCine(shot); };
+const artItems = () => [
+  ...ART.map((p) => ownArt(`art:${p.id}`, p.name, p.kind, p.w, p.h, ART_FPS, (f) => p.draw((p.at || 0) + f / ART_FPS))),
+  ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => engineArt(`scene:${x.id}`, x.name, sceneKind(x.id), { scenery: x.id, sky: artSky(x.id) }, 135,
+    { label: 'Use in Pixel Type', go: useInType(() => { state.scenery = x.id; if (state.sky === 'none') state.sky = artSky(x.id); state.sceneIn = artIn; }, 'scene') }, true)),
+  ...SKY_LIST.filter((x) => x.id !== 'none').map((x) => engineArt(`sky:${x.id}`, x.name, 'skies', { sky: x.id }, 100,
+    { label: 'Use in Pixel Type', go: useInType(() => { state.sky = x.id; }, 'scene') })),
+  ...FX_LIST.map((x) => engineArt(`fx:${x.id}`, x.name, 'effects', { sky: 'dusk', fx: [x.id] }, 150,
+    { label: 'Use in Pixel Type', go: useInType(() => { state.fx = [...state.fx.filter((f) => f !== x.id), x.id].slice(-MAX_FX); }, 'scene') })),
+  ...CINE_MOODS.map((m) => ownArt(`cine:field:${m.id}`, `Flower field, ${m.name.toLowerCase()}`, 'cinema', CINE_W, CINE_H, CINE_FPS, (f) => drawShot(f / CINE_FPS, { mood: m.id, people: 0 }),
+    { use: { label: 'Open in Pixel Cinema', go: openShotWith('field', { mood: m.id }) } })),
+  ...RAIN_GRADES.map((g) => ownArt(`cine:street:${g.id}`, `Rainy street, ${g.name.toLowerCase()}`, 'cinema', CINE_W, CINE_H, CINE_FPS, (f) => drawRain(f / CINE_FPS, { grade: g.id, people: 0 }),
+    { use: { label: 'Open in Pixel Cinema', go: openShotWith('rain', { grade: g.id }) } })),
+  ownArt('cine:fight', 'Street fight', 'cinema', CINE_W, CINE_H, CINE_FPS, (f) => drawRain(f / CINE_FPS, { only: 'people', shake: 0, bars: 0, fringe: 0, grain: 0, drift: 0 }),
+    { at: 30, use: { label: 'Open in Pixel Cinema', go: openShotWith('rain', {}) } }),
+  ...CAST.map((c) => ownArt(`person:${c.name}`, c.name, 'people', BODY_W, BODY_H, 12, (f) => drawBody(c, c.move, ((f / 12) / MOVE_SECONDS[c.move]) % 1, 'side').data, { person: c })),
+  ...FACES.map((who, i) => ownArt(`face:${who.name}`, who.name, 'faces', FACE_W, FACE_H, 12, (f) => drawFace(who, f ? ['happy', 'surprised', 'smug', 'laughing'][Math.floor(f / 12) % 4] : 'neutral', { blink: f % 44 < 2 }).data, { face: i })),
+];
+// A card is still until the pointer is on it, then it plays.
+function artCard(item) {
+  const canvas = el('canvas');
+  draw(canvas, item.still(), item.w, item.h);
+  const b = el('div', { className: 'gcard', tabIndex: 0 }, canvas, el('div', { className: 'cap' }, el('span', { textContent: item.name }), artKeep.heart(item.key, item.name, () => { if (artTabNow === 'saved') filterArt(); })));
+  b.onpointerenter = () => { artHover = { item, canvas, t0: performance.now(), shown: -1 }; };
+  b.onpointerleave = () => { if (artHover && artHover.canvas === canvas) artHover = null; draw(canvas, item.still(), item.w, item.h); };
+  item.card = asButton(b, () => openArt(item));
+  return item.card;
+}
+function filterArt() {
+  let shown = 0;
+  for (const it of artList) { it.card.hidden = (artFilter !== 'all' && it.kind !== artFilter) || (artTabNow === 'saved' && !artKeep.has(it.key)); if (!it.card.hidden) shown++; }
+  $('art-none').hidden = shown > 0;
+}
 function buildArt() {
   artBuilt = true;
-  artCards = [];
-  const list = artItems().filter((x) => artFilter === 'all' || x.kind === artFilter);
-  $('art-grid').replaceChildren(...list.map((x) => (x.picture ? iconCard(x.picture, null) : sceneCard(x, artCards))));
+  artList = artItems();
+  // Shuffled the same way every time, so the kinds mix on the wall.
+  const rand = seeded(20270101);
+  for (let i = artList.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [artList[i], artList[j]] = [artList[j], artList[i]]; }
+  $('art-grid').replaceChildren(...artList.map(artCard));
+  segmented($('art-filters'), [['all', `All ${artList.length}`], ...ART_KINDS.map(([id, label]) => [id, `${label} ${artList.filter((x) => x.kind === id).length}`])], () => artFilter, (v) => { artFilter = v; filterArt(); document.querySelector('[data-view="illustrations"]').scrollTop = 0; for (const r of refreshers) r(); });
+  filterArt();
+  for (const r of refreshers) r();
+}
+function showArtTab(tab) {
+  artTabNow = tab;
+  closeArt();
+  for (const b of $('art-views').children) b.setAttribute('aria-current', String(b.dataset.tab === tab));
+  if (artBuilt) filterArt();
+}
+function openArt(item) {
+  artOpen = item; artHover = null; artShown = -1;
+  $('art-browse').hidden = true; $('art-detail').hidden = false;
+  $('art-name').textContent = item.name;
+  $('art-kind').textContent = artKindName(item.kind);
+  $('art-fav').replaceChildren(artKeep.heart(item.key, item.name));
+  $('art-scene').hidden = !!item.person || item.face != null; $('art-chars').hidden = !item.person; $('art-talk').hidden = item.face == null;
+  $('art-in-row').hidden = !item.entrance;
+  $('art-use').hidden = !item.use;
+  $('art-scene').classList.toggle('alone', !item.use && !item.entrance); $('art-scene').lastElementChild.hidden = !item.use && !item.entrance;
+  if (item.use) $('art-use-label').textContent = item.use.label;
+  if (item.person) pickPerson(item.person);
+  if (item.face != null) { talk.who = item.face; talk.t0 = performance.now(); }
+  peopleShown = -1;
+  for (const r of refreshers) r();
+}
+function closeArt() {
+  artOpen = null;
+  $('art-detail').hidden = true; $('art-browse').hidden = false;
+}
+function artStep(now) {
+  if (artOpen) {
+    if (artOpen.person || artOpen.face != null) { peopleStep(now); return; }
+    const d = artOpen.detail(), f = Math.floor((now / 1000) * artOpen.fps);
+    if (f !== artShown) { artShown = f; draw($('art-canvas'), d.frame(f), d.w, d.h); }
+    return;
+  }
+  const h = artHover;
+  if (!h) return;
+  const f = 1 + Math.floor(((now - h.t0) / 1000) * h.item.fps);
+  if (f !== h.shown) { h.shown = f; draw(h.canvas, h.item.frame(f), h.item.w, h.item.h); }
 }
 function buildArtFilters() {
-  const all = artItems();
-  segmented($('art-in'), SCENE_INS.map((o) => [o.id, o.name]), () => artIn, (v) => { artIn = v; localStorage.setItem('pixel-type-art-in', v); for (const r of refreshers) r(); if (artBuilt) buildArt(); });
-  segmented($('art-filters'), ART_FILTERS.map(([id, label]) => [id, `${label} ${id === 'all' ? all.length : all.filter((x) => x.kind === id).length}`]), () => artFilter, (v) => { artFilter = v; localStorage.setItem('pixel-type-art-filter', v); for (const r of refreshers) r(); buildArt(); });
+  dropdown($('art-in'), () => SCENE_INS, () => artIn, (v) => { artIn = v; localStorage.setItem('pixel-type-art-in', v); artShown = -1; for (const r of refreshers) r(); });
+  $('art-back').onclick = closeArt;
+  $('art-use').onclick = () => artOpen.use.go();
+  for (const b of $('art-views').children) b.onclick = () => showArtTab(b.dataset.tab);
+  $('foot-art').onclick = () => { showArtTab('gallery'); showView('illustrations'); };
+  $('scenes-all').onclick = () => { showArtTab('gallery'); showView('illustrations'); };
+  $('icons-all').onclick = () => { showIconsTab('library'); showView('icons'); };
+  showArtTab('gallery');
 }
 
-// Saved holds looks, icons and illustrations; its own row of filters shows one kind.
-const SAVED_FILTERS = [['all', 'All'], ['look', 'Looks'], ['icon', 'Icons'], ['illustration', 'Illustrations']];
-let savedFilter = 'all';
 const favType = (f) => f.type || 'look';
-function paintSavedFilters() {
-  const box = $('sub-saved');
-  box.hidden = view !== 'saved';
-  if (box.hidden) return;
-  box.replaceChildren(...SAVED_FILTERS.map(([id, label]) => {
-    const b = el('button', { type: 'button', textContent: `${label} ${favs.filter((f) => id === 'all' || favType(f) === id).length}` });
-    b.setAttribute('aria-pressed', String(savedFilter === id));
-    b.onclick = () => { savedFilter = id; buildGallery(); };
-    return b;
-  }));
-}
+// Pixel Type's Saved shows looks; icons and illustrations are kept in their own tools' Saved tabs.
+function paintSavedFilters() { $('sub-saved').hidden = true; }
 
 // ---------- gallery ----------
 
@@ -827,7 +931,7 @@ function galleryItems(mode, everything) {
 }
 function allItems(mode) {
   const title = (n) => n[0] + n.slice(1).toLowerCase();
-  if (mode === 'saved') return favs.filter((f) => savedFilter === 'all' || favType(f) === savedFilter).map((f) => (favType(f) === 'look' ? { name: f.name, tab: f.tab, spec: f.spec, keepText: true } : { name: f.name, fav: f }));
+  if (mode === 'saved') return favs.filter((f) => favType(f) === 'look').map((f) => ({ name: f.name, tab: f.tab, spec: f.spec, keepText: true }));
   if (mode === 'looks') return LOOKS.map(lookItem);
   if (mode === 'fonts') return FONT_LIST.map((f) => ({ name: title(f.name), tab: 'text', spec: { ...state, font: f.id, text: f.sample || title(f.name), kicker: '', sub: '', scale: sensibleScale(f.id, state.pixel) } }));
   if (mode === 'styles') return TREATMENT_LIST.map((t) => ({ name: t.name, tab: 'look', spec: { ...state, treatment: t.id } }));
@@ -961,13 +1065,6 @@ $('hero-next').onclick = () => heroStep(1);
 $('hero').onkeydown = (e) => { if (e.key === 'ArrowLeft') heroStep(-1); if (e.key === 'ArrowRight') heroStep(1); };
 
 function makeCard(item) {
-  if (item.fav) {
-    // A saved icon, picture or scene.
-    const f = item.fav, icon = f.icon && (ICONS[f.icon] || PICTURE_LIST.find((p) => p.id === f.icon));
-    if (icon) return iconCard(icon, icon.bm ? f.v : null);
-    if (SCENERIES[f.scenery]) return sceneCard({ name: f.name, scenery: f.scenery, sky: f.sky }, cards);
-    return el('span');
-  }
   const shown = withMyText(item);
   const full = normalize(shown);
   const pal = PALETTES[full.palette];
@@ -1095,13 +1192,15 @@ new MutationObserver((changes) => {
 // The name in the top bar, drawn by the engine itself.
 // The three app names share one build: the same letter height (12 pixel caps), an icon on the
 // left, the same raised style and a gentle loop. Only the font, colours and icon differ.
-const brandLike = (text, font, palette, icon, loop) => normalize({ text, font, palette, icon, iconPos: 'left', treatment: 'arcade', anim: { in: 'none', loop, out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width: 220, height: 28, pixel: 1, scale: 1, bg: 'transparent' });
+const brandLike = (text, font, palette, icon, loop, width = 220) => normalize({ text, font, palette, icon, iconPos: 'left', treatment: 'arcade', anim: { in: 'none', loop, out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width, height: 28, pixel: 1, scale: 1, bg: 'transparent' });
 const BRAND = brandLike('PIXEL TYPE', 'bubble', 'cyber', 'keyboard', 'wave');
 const BRAND_GIF = brandLike('PIXEL GIF', 'doodle', 'bubblegum', 'play', 'bob');
 const BRAND_CINE = brandLike('PIXEL CINEMA', 'quill', 'gold', 'clapper', 'wave');
 const BRAND_UI = brandLike('PIXEL UI', 'turbo', 'lime', 'grid', 'bob');
 const BRAND_ICONS = brandLike('PIXEL ICONS', 'gummy', 'lava', 'gem', 'wave');
-const brandNow = () => (view === 'gif' ? BRAND_GIF : view === 'cinema' ? BRAND_CINE : view === 'ui' ? BRAND_UI : view === 'icons' ? BRAND_ICONS : BRAND);
+const BRAND_ART = brandLike('PIXEL ILLUSTRATION', 'brick', 'candy', 'brush', 'bob', 360);
+let footPeek = null;   // [logo, canvas] of the footer link under the pointer
+const brandNow = () => (view === 'gif' ? BRAND_GIF : view === 'cinema' ? BRAND_CINE : view === 'ui' ? BRAND_UI : view === 'icons' ? BRAND_ICONS : view === 'illustrations' ? BRAND_ART : BRAND);
 // Each logo is cut to its own ink, measured while still, so all three start at the same left edge
 // and sit at the same height in the bar, with the same room above and below for the loop to move in.
 const BRAND_H = 24, brandCuts = new Map();
@@ -1114,10 +1213,10 @@ function brandCut(b) {
   brandCuts.set(b, cut);
   return cut;
 }
-function drawBrand(frame) {
-  const b = brandNow(), cut = brandCut(b), src = renderFrame(b, frame), out = new Uint8ClampedArray(cut.w * BRAND_H * 4);
+function drawBrand(frame, b = brandNow(), canvas = $('brand-canvas')) {
+  const cut = brandCut(b), src = renderFrame(b, frame), out = new Uint8ClampedArray(cut.w * BRAND_H * 4);
   for (let y = 0; y < BRAND_H; y++) { const sy = y + cut.y; if (sy < 0 || sy >= b.height) continue; out.set(src.subarray((sy * b.width + cut.x) * 4, (sy * b.width + cut.x + cut.w) * 4), y * cut.w * 4); }
-  draw($('brand-canvas'), out, cut.w, BRAND_H);
+  draw(canvas, out, cut.w, BRAND_H);
 }
 const brandFrames = clipInfo(BRAND).frames;
 let brandShown = -1;
@@ -1146,9 +1245,9 @@ pixelateAll(document.body);
 
 function tick(now) {
   const bf = Math.floor((now / 1000) * BRAND.fps) % brandFrames;
-  if (bf !== brandShown) { drawBrand(bf); brandShown = bf; }
+  if (bf !== brandShown) { drawBrand(bf); if (footPeek) drawBrand(bf, ...footPeek); brandShown = bf; }
   if (view === 'icons' && detail && iconTab === 'play') iconPlay.step();
-  if (view === 'illustrations') peopleStep(now);
+  if (view === 'illustrations') artStep(now);
   if (view === 'gif') gifStep(now);
   if (view === 'cinema') cineStep(now);
   if (view === 'ui') uiStep(now);
@@ -1161,7 +1260,7 @@ function tick(now) {
       if (f !== heroCard.shown) { draw(heroCard.canvas, renderFrame(heroCard.spec, f), heroCard.W, heroCard.H); heroCard.shown = f; }
     }
   }
-  for (const c of view === 'illustrations' ? artCards : view === 'gallery' || view === 'saved' ? cards : []) {
+  for (const c of view === 'gallery' || view === 'saved' ? cards : []) {
     if (!c.playing) continue;
     // Cards loop with a short empty beat between plays.
     const f = Math.floor(((now - c.t0) / 1000) * c.spec.fps) % (c.frames + 12);
@@ -1189,18 +1288,16 @@ function tick(now) {
 requestAnimationFrame(tick);
 
 // ---- Characters and dialogue: two more tabs inside the Illustration view ----
-let artTab = localStorage.getItem('pixel-type-art-tab') || 'library';
 const person = { ...CAST[0] };
 let personMove = CAST[0].move, personView = localStorage.getItem('pixel-type-char-view') || 'side', peopleCards = [], peopleShown = -1;
 const talk = { who: 0, text: 'We won! Thanks for the help.', react: 'auto', t0: -1e6, line: null, name: null };
-function showArtTab() { $('art-lib').hidden = artTab !== 'library'; $('art-chars').hidden = artTab !== 'characters'; $('art-talk').hidden = artTab !== 'dialogue'; }
+function pickPerson(c) { for (const k of Object.keys(person)) delete person[k]; Object.assign(person, { skin: SKINS[1], hair: 'short', hairColour: HAIR_COLOURS[0], outfit: 'tee', bottom: CLOTH_COLOURS[10] }, c); personMove = c.move; }
 function colourPicks(box, colours, get, set) {
   box.replaceChildren(...colours.map((c) => { const b = el('button', { type: 'button', value: c }); b.style.background = c; b.setAttribute('aria-label', c); b.onclick = () => { set(c); for (const r of refreshers) r(); }; return b; }));
   refreshers.push(() => { for (const b of box.children) b.setAttribute('aria-pressed', String(get() === b.value)); });
 }
 function buildPeople() {
   const again = () => { peopleShown = -1; for (const r of refreshers) r(); };
-  segmented($('art-tabs'), [['library', 'Library'], ['characters', 'Characters'], ['dialogue', 'Dialogue']], () => artTab, (v) => { artTab = v; localStorage.setItem('pixel-type-art-tab', v); showArtTab(); again(); });
   segmented($('char-view'), VIEWS.map((o) => [o.id, o.name]), () => personView, (v) => { personView = v; localStorage.setItem('pixel-type-char-view', v); again(); });
   segmented($('char-body'), BODIES.map((o) => [o.id, o.name]), () => person.body, (v) => { person.body = v; again(); });
   dropdown($('char-move'), () => MOVES, () => personMove, (v) => { personMove = v; again(); });
@@ -1213,7 +1310,7 @@ function buildPeople() {
   peopleCards = CAST.map((c) => {
     const canvas = el('canvas', { className: 'pix' });
     const b = el('button', { type: 'button', className: 'char-card' }, canvas, el('span', { textContent: c.name }));
-    b.onclick = () => { for (const k of Object.keys(person)) delete person[k]; Object.assign(person, { skin: SKINS[1], hair: 'short', hairColour: HAIR_COLOURS[0], outfit: 'tee', bottom: CLOTH_COLOURS[10] }, c); personMove = c.move; again(); };
+    b.onclick = () => { pickPerson(c); again(); };
     return { c, canvas, b };
   });
   $('char-grid').replaceChildren(...peopleCards.map((k) => k.b));
@@ -1229,15 +1326,14 @@ function buildPeople() {
     return b;
   }));
   refreshers.push(() => { for (const b of $('talk-cast').children) b.setAttribute('aria-pressed', String(String(talk.who) === b.value)); });
-  showArtTab();
   again();
 }
 // Characters move in steps, twelve a second, like the rest of the app.
 function peopleStep(now) {
   const f = Math.floor((now / 1000) * 12);
-  if (f === peopleShown || artTab === 'library') return;
+  if (f === peopleShown || !artOpen) return;
   peopleShown = f;
-  if (artTab === 'characters') {
+  if (artOpen.person) {
     const at = (m) => ((f / 12) / MOVE_SECONDS[m]) % 1;
     const im = drawBody(person, personMove, at(personMove), personView);
     draw($('char-canvas'), im.data, im.w, im.h);
@@ -1693,7 +1789,7 @@ buildGiphy();
 // ---------- Pixel Cinema: film shots, each with a slider on every light, shadow and effect ----------
 const FILM = [['drift', 'Drift'], ['bars', 'Bars'], ['fringe', 'Fringe'], ['grain', 'Grain'], ['tones', 'Colours', 4, 32]];
 const CINE_SHOTS = [
-  { id: 'field', name: 'Flower field', icon: 'ph-flower', draw: drawShot, defaults: CINE_DEFAULTS, key: 'pixel-type-cinema',
+  { id: 'field', name: 'Flower field', kind: 'calm', at: 2, draw: drawShot, defaults: CINE_DEFAULTS, key: 'pixel-type-cinema',
     pick: ['mood', 'Time', CINE_MOODS, { golden: 'ph-sun-horizon', dawn: 'ph-cloud-sun', dusk: 'ph-cloud-moon', night: 'ph-moon-stars' }],
     groups: [
       ['Light', [['sun', 'Sun'], ['height', 'Height'], ['glow', 'Glow'], ['rim', 'Rim light'], ['rays', 'Rays']]],
@@ -1701,7 +1797,7 @@ const CINE_SHOTS = [
       ['Scene', [['haze', 'Haze'], ['clouds', 'Clouds'], ['wind', 'Wind'], ['flowers', 'Flowers'], ['foreground', 'Close up'], ['pollen', 'Pollen'], ['birds', 'Birds']]],
       ['Camera', FILM],
     ] },
-  { id: 'rain', name: 'Rain fight', icon: 'ph-cloud-lightning', draw: drawRain, defaults: RAIN_DEFAULTS, key: 'pixel-type-cinema-rain',
+  { id: 'rain', name: 'Rain fight', kind: 'action', at: 6.4, draw: drawRain, defaults: RAIN_DEFAULTS, key: 'pixel-type-cinema-rain',
     pick: ['grade', 'Grade', RAIN_GRADES, { teal: 'ph-drop', steel: 'ph-snowflake', violet: 'ph-moon', amber: 'ph-lamp' }],
     groups: [
       ['Light', [['lamps', 'Lamps'], ['lightning', 'Lightning'], ['flash', 'Flash'], ['rim', 'Rim light']]],
@@ -1710,12 +1806,39 @@ const CINE_SHOTS = [
       ['Camera', [['shake', 'Shake'], ...FILM]],
     ] },
 ];
-let cineShot = CINE_SHOTS.find((s) => s.id === localStorage.getItem('pixel-type-cinema-shot')) || CINE_SHOTS[0], cineFrame = -1;
+const CINE_KINDS = [['calm', 'Calm'], ['action', 'Action']];
+const cineKeep = keeper('pixel-type-cine-saved');
+let cineShot = CINE_SHOTS[0], cineFrame = -1, cineTab = 'gallery', cineFilter = 'all', cineOpen = false, cineHover = null;
 function cineStep(now) {
   const f = Math.floor((now / 1000) * CINE_FPS);
   if (f === cineFrame) return;
   cineFrame = f;
-  draw($('cine-canvas'), cineShot.draw(f / CINE_FPS, cineShot.set), CINE_W, CINE_H);
+  if (cineOpen) draw($('cine-canvas'), cineShot.draw(f / CINE_FPS, cineShot.set), CINE_W, CINE_H);
+  else if (cineHover) draw(cineHover.canvas, cineHover.draw(f / CINE_FPS, cineHover.set), CINE_W, CINE_H);
+}
+const cineStill = (shot) => draw(shot.canvas, shot.draw(shot.at, shot.set), CINE_W, CINE_H);
+function filterCine() {
+  let shown = 0;
+  for (const s of CINE_SHOTS) { s.card.hidden = (cineFilter !== 'all' && s.kind !== cineFilter) || (cineTab === 'saved' && !cineKeep.has(s.id)); if (!s.card.hidden) shown++; }
+  $('cine-none').hidden = shown > 0;
+}
+function showCineTab(tab) {
+  cineTab = tab;
+  closeCine();
+  for (const b of $('cine-views').children) b.setAttribute('aria-current', String(b.dataset.tab === tab));
+  filterCine();
+}
+function openCine(shot) {
+  cineShot = shot; cineOpen = true; cineHover = null;
+  $('cine-browse').hidden = true; $('cine-detail').hidden = false;
+  $('cine-name').textContent = shot.name;
+  $('cine-fav').replaceChildren(cineKeep.heart(shot.id, shot.name));
+  showCineShot();
+}
+function closeCine() {
+  if (cineOpen) for (const s of CINE_SHOTS) cineStill(s);   // the cards show the shot as its sliders now have it
+  cineOpen = false;
+  $('cine-detail').hidden = true; $('cine-browse').hidden = false;
 }
 function buildCinema() {
   for (const shot of CINE_SHOTS) {
@@ -1736,18 +1859,25 @@ function buildCinema() {
       return el('div', { className: 'cine-group' }, ...rows);
     });
     shot.side = el('div', { className: 'detail-side cine-side' }, ...groups);
-    shot.tab = el('button', { type: 'button', title: shot.name }, el('i', { className: `ph ${shot.icon}` }));
-    shot.tab.setAttribute('aria-label', shot.name);
-    shot.tab.onclick = () => { cineShot = shot; localStorage.setItem('pixel-type-cinema-shot', shot.id); showCineShot(); };
+    // The shot's card in the gallery: still until the pointer is on it, then it plays.
+    shot.canvas = el('canvas');
+    cineStill(shot);
+    const card = el('div', { className: 'gcard', tabIndex: 0 }, shot.canvas, el('div', { className: 'cap' }, el('span', { textContent: shot.name }), cineKeep.heart(shot.id, shot.name, () => { if (cineTab === 'saved') filterCine(); })));
+    card.onpointerenter = () => { cineHover = shot; };
+    card.onpointerleave = () => { if (cineHover === shot) cineHover = null; cineStill(shot); };
+    shot.card = asButton(card, () => openCine(shot));
   }
   $('cine-sides').replaceChildren(...CINE_SHOTS.map((s) => s.side));
-  $('cine-views').replaceChildren(...CINE_SHOTS.map((s) => s.tab));
+  $('cine-wall').replaceChildren(...CINE_SHOTS.map((s) => s.card));
+  segmented($('cine-filters'), [['all', `All ${CINE_SHOTS.length}`], ...CINE_KINDS.map(([id, label]) => [id, `${label} ${CINE_SHOTS.filter((x) => x.kind === id).length}`])], () => cineFilter, (v) => { cineFilter = v; filterCine(); for (const r of refreshers) r(); });
+  for (const b of $('cine-views').children) b.onclick = () => showCineTab(b.dataset.tab);
+  $('cine-back').onclick = closeCine;
+  $('foot-cine').onclick = () => { showCineTab('gallery'); showView('cinema'); };
+  showCineTab('gallery');
   for (const r of refreshers) r();
-  $('foot-cine').onclick = () => showView('cinema');
-  showCineShot();
 }
 function showCineShot() {
-  for (const s of CINE_SHOTS) { s.side.hidden = s !== cineShot; s.tab.setAttribute('aria-current', String(s === cineShot)); }
+  for (const s of CINE_SHOTS) s.side.hidden = s !== cineShot;
   cineFrame = -1;
 }
 buildCinema();
@@ -1760,6 +1890,8 @@ let uiCards = [], uiFrame = -1, uiDetail = null;
 const UI_EDIT_KEY = 'pixel-type-ui-edits';
 let uiEdits = {};
 try { uiEdits = JSON.parse(localStorage.getItem(UI_EDIT_KEY)) || {}; } catch { /* none kept */ }
+const UI_ICON_ROWS = 8;
+let uiIconRows = [];
 const uiThemes = new Map();
 const themeFor = (look) => {
   const k = [look.theme, look.display, look.head, look.border, look.shadow, look.rot].join('|');
@@ -1800,6 +1932,16 @@ const themeButtons = (get, set) => {
 // The gallery: every component once, shuffled so the kinds mix, each in a theme and fonts of its own.
 const UI_COMPONENTS = UI_NAV.find((g) => g.group === 'Components').pages;
 let uiWall = null, uiFilter = 'all', uiPageCards = [];
+// Hearted pieces, by key. The Saved tab is the gallery showing only these.
+const uiKeep = keeper('pixel-type-ui-saved');
+const uiHeart = (c) => uiKeep.heart(c.key, c.item.name, () => { if (uiTab === 'saved') filterUiWall(); });
+function filterUiWall() {
+  const saved = uiTab === 'saved';
+  let shown = 0;
+  for (const c of uiWall) { c.card.hidden = (uiFilter !== 'all' && c.page.id !== uiFilter) || (saved && !uiKeep.has(c.key)); if (!c.card.hidden) shown++; }
+  $('ui-none').hidden = shown > 0;
+  uiFrame = -1;
+}
 function buildUiWall() {
   const pins = UI_COMPONENTS.flatMap((page) => page.pieces.map((item) => ({ page, item })));
   let seed = 20270101;
@@ -1815,14 +1957,14 @@ function buildUiWall() {
     if (i % 5 === 4) base.shadow = shadows[rnd(shadows.length)];
     const canvas = el('canvas', { width: item.w, height: item.h });
     const c = { item, page, key: `${page.id}/${item.name}`, base, canvas, seen: false };
-    c.card = asButton(el('figure', { className: 'ui-card ui-pin', tabIndex: 0 }, canvas, el('figcaption', {}, el('span', { textContent: item.name }), el('small', { textContent: page.name }))), () => openUiDetail(c));
+    c.card = asButton(el('figure', { className: 'ui-card ui-pin', tabIndex: 0 }, canvas, el('figcaption', {}, el('span', { textContent: item.name }), el('small', { textContent: page.name }), uiHeart(c))), () => openUiDetail(c));
     uiSeen.observe(canvas);
     return c;
   });
   $('ui-pins').replaceChildren(...uiWall.map((c) => c.card));
   segmented($('ui-filters'), [['all', `All ${pins.length}`], ...UI_COMPONENTS.map((p) => [p.id, `${p.name} ${p.pieces.length}`])], () => uiFilter, (v) => {
     uiFilter = v;
-    for (const c of uiWall) c.card.hidden = v !== 'all' && c.page.id !== v;
+    filterUiWall();
     $('ui-wall').scrollTop = 0;
     for (const r of refreshers) r();
   });
@@ -1852,10 +1994,13 @@ function drawUiWords() {
 }
 function openUiDetail(c) {
   // The words are read from the piece as it first came, so a retyped line keeps its own box.
-  uiDetail = { c, labels: uiLabels(c.item, themeFor(c.base)) };
+  uiDetail = { c, labels: uiLabels(c.item, themeFor(c.base)), icons: uiIcons(c.item, themeFor(c.base)).slice(0, UI_ICON_ROWS) };
+  $('ui-icons-h').hidden = $('ui-icons').hidden = !uiDetail.icons.length;
+  uiIconRows.forEach((row, i) => { row.hidden = i >= uiDetail.icons.length; if (!row.hidden) row.firstElementChild.textContent = ICONS[uiDetail.icons[i]].name; });
   $('ui-wall').hidden = true; $('ui-detail').hidden = false;
   $('ui-detail-name').textContent = c.item.name;
   $('ui-detail-kind').textContent = c.page.name;
+  $('ui-detail-fav').replaceChildren(uiHeart(c));
   $('ui-x-status').textContent = '';
   drawUiWords();
   fitUiDetail();
@@ -1865,18 +2010,19 @@ function openUiDetail(c) {
 function closeUiDetail() {
   if (!uiDetail) return;
   uiDetail = null;
-  $('ui-detail').hidden = true; $('ui-wall').hidden = uiTab !== 'gallery';
+  $('ui-detail').hidden = true; $('ui-wall').hidden = uiTab === 'system';
   uiFrame = -1;
 }
 
 // Pixel UI's two tabs: the gallery, which is where it opens, and the design system with its sidebar.
-let uiTab = 'gallery';
+var uiTab = 'gallery';
 function showUiTab(tab) {
   uiTab = tab;
   closeUiDetail();
   for (const b of $('ui-views').children) b.setAttribute('aria-current', String(b.dataset.tab === tab));
-  $('ui-wall').hidden = tab !== 'gallery'; $('ui-side').hidden = $('ui-main').hidden = tab === 'gallery';
-  uiCards = tab === 'gallery' ? uiWall : uiPageCards;
+  $('ui-wall').hidden = tab === 'system'; $('ui-side').hidden = $('ui-main').hidden = tab !== 'system';
+  uiCards = tab === 'system' ? uiPageCards : uiWall;
+  if (uiWall) { filterUiWall(); $('ui-wall').scrollTop = 0; }
   uiFrame = -1;
 }
 function showUiPage() {
@@ -1914,6 +2060,15 @@ function buildUi() {
   dropdown($('ui-d-border'), () => Object.entries(UI_BORDERS).map(([id, b]) => ({ id, name: b.name })), () => look().border, (v) => uiEdit((e) => { e.border = v; }));
   dropdown($('ui-d-shadow'), () => Object.entries(UI_SHADOWS).map(([id, b]) => ({ id, name: b.name })), () => look().shadow, (v) => uiEdit((e) => { e.shadow = v; }));
   segmented($('ui-d-rot'), [0, 1, 2, 3, 4].map((n) => [String(n), String(n + 1)]), () => (uiDetail ? cardLook(uiDetail.c).rot || 0 : 0), (v) => uiEdit((e) => { e.rot = Number(v); }));
+  // The piece's icons: each can be swapped for any icon in Pixel Icons. A swap is kept with the piece's words.
+  const iconNames = ICON_LIST.map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name));
+  uiIconRows = Array.from({ length: UI_ICON_ROWS }, (_, i) => {
+    const dd = el('div', { className: 'dd' }), row = el('div', { className: 'row', hidden: true }, el('label'), dd);
+    const from = () => uiDetail?.icons[i];
+    dropdown(dd, () => iconNames, () => (from() ? uiEdits[uiDetail.c.key]?.words?.[`icon:${from()}`] || from() : ''), (v) => uiEdit((e) => { e.words = e.words || {}; if (v === from()) delete e.words[`icon:${from()}`]; else e.words[`icon:${from()}`] = v; }));
+    return row;
+  });
+  $('ui-icons').replaceChildren(...uiIconRows);
   $('ui-d-reset').onclick = () => { delete uiEdits[uiDetail.c.key]; localStorage.setItem(UI_EDIT_KEY, JSON.stringify(uiEdits)); drawUiWords(); uiFrame = -1; for (const r of refreshers) r(); };
   $('ui-back').onclick = closeUiDetail;
 
@@ -1960,3 +2115,74 @@ function buildUi() {
   for (const r of refreshers) r();
 }
 buildUi();
+
+// ---- A footer link shows a small copy of its tool's logo, in the footer, while the pointer is on it ----
+for (const [id, b] of [['foot-type', BRAND], ['foot-gif', BRAND_GIF], ['foot-cine', BRAND_CINE], ['foot-ui', BRAND_UI], ['foot-icons', BRAND_ICONS], ['foot-art', BRAND_ART]]) {
+  const canvas = el('canvas', { className: 'foot-logo pix', hidden: true });
+  $(id).append(canvas);
+  const peek = (on) => () => { canvas.hidden = !on; $(id).classList.toggle('peek', on); footPeek = on ? [b, canvas] : footPeek && footPeek[1] === canvas ? null : footPeek; brandShown = -1; };
+  $(id).addEventListener('pointerenter', peek(true)); $(id).addEventListener('focus', peek(true));
+  for (const ev of ['pointerleave', 'blur']) $(id).addEventListener(ev, peek(false));
+}
+
+// ---- Every gallery has the same bar: a search box, Refresh, and a button that shows its filters ----
+// The filter rows move into a box the faders button shows and hides (each tool remembers its
+// choice). Search hides the cards whose name does not hold the words; Refresh reshuffles the wall.
+function galleryBar({ grid, cards, key, ids, host, refresh = true }) {
+  const g = $(grid), icon = (name, label) => { const b = el('button', { type: 'button', className: 'btn', title: label }, el('i', { className: `ph ph-${name}` })); b.setAttribute('aria-label', label); return b; };
+  const find = el('input', { type: 'text', className: 'plain', spellcheck: false, autocomplete: 'off' }), go = icon('magnifying-glass', 'Search');
+  find.setAttribute('aria-label', 'Search');
+  const bar = [el('div', { className: 'gal-find' }, find, go)];
+  const name = (c) => (c.querySelector('.cap .pxl[aria-label]') || c.querySelector('.pxl[aria-label]'))?.getAttribute('aria-label') || c.textContent;
+  const apply = () => { const q = find.value.trim().toLowerCase(); for (const c of g.querySelectorAll(cards)) c.classList.toggle('miss', !!q && !name(c).toLowerCase().includes(q)); };
+  // The list under the box: searches worth trying while it is empty (the words most card names
+  // share), then the names that match as you type. Arrow keys and Enter work; Escape closes it.
+  const drop = el('div', { className: 'gal-drop', hidden: true }), SKIP = new Set(['with', 'from', 'that', 'this', 'your', 'and', 'the']);
+  bar[0].append(drop);
+  let at = -1;
+  const names = () => [...new Set([...g.querySelectorAll(cards)].map((c) => name(c).trim()).filter(Boolean))];
+  const ideas = () => { const n = new Map(); for (const nm of names()) for (const w of new Set(nm.toLowerCase().split(/[^a-z]+/))) if (w.length > 3 && !SKIP.has(w)) n.set(w, (n.get(w) || 0) + 1); return [...n].filter(([, k]) => k > 1).sort((p, q) => q[1] - p[1]).slice(0, 6).map(([w]) => w); };
+  const pick = (text) => { find.value = text; apply(); drop.hidden = true; };
+  const list = () => {
+    const q = find.value.trim().toLowerCase(), all = names();
+    const rows = q ? [...all.filter((n) => n.toLowerCase().startsWith(q)), ...all.filter((n) => !n.toLowerCase().startsWith(q) && n.toLowerCase().includes(q))].slice(0, 7) : ideas();
+    at = -1;
+    drop.replaceChildren(...rows.map((text) => { const b = el('button', { type: 'button', textContent: text }); b.onmousedown = (e) => { e.preventDefault(); pick(text); }; return b; }));
+    drop.hidden = !rows.length || (rows.length === 1 && rows[0].toLowerCase() === q);
+  };
+  find.oninput = () => { apply(); list(); }; find.onfocus = list; find.onblur = () => { drop.hidden = true; };
+  find.onkeydown = (e) => {
+    const rows = [...drop.children];
+    if (e.key === 'Escape') { drop.hidden = true; return; }
+    if (drop.hidden || !rows.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; rows.forEach((b, i) => b.setAttribute('aria-selected', String(i === at))); }
+    if (e.key === 'Enter' && at >= 0) { e.preventDefault(); rows[at].onmousedown(e); }
+  };
+  go.onclick = () => { apply(); find.focus(); };
+  new MutationObserver(() => { if (find.value.trim()) apply(); }).observe(g, { childList: true });
+  if (refresh) {
+    const again = icon('arrows-clockwise', 'Refresh');
+    again.onclick = () => { const list = [...g.querySelectorAll(cards)]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } for (const c of list) c.parentElement.append(c); };
+    bar.push(again);
+  }
+  let box = null;
+  if (ids) {
+    box = el('div', { className: 'fold', hidden: true });
+    const btn = icon('faders', 'Filters'); btn.classList.add('fold-btn');
+    $(ids[0]).before(box);
+    for (const id of ids) box.append($(id));
+    const show = (on) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on)); localStorage.setItem(key, on ? '1' : '0'); };
+    show(localStorage.getItem(key) === '1');
+    btn.onclick = () => show(box.hidden);
+    bar.push(btn);
+  }
+  if (host) host.prepend(...bar); else (box || g).before(el('div', { className: 'fold-head' }, ...bar));
+}
+$('gallery-tools').after($('filters'));
+galleryBar({ grid: 'gallery', cards: '.gcard', key: 'pixel-type-filters-type', ids: ['filters', 'sub-scenes', 'sub-colours'], host: document.querySelector('#gallery-tools .tools'), refresh: false });
+$('gallery-tools').prepend(document.querySelector('#gallery-tools .gal-find'));   // Pixel Type's search sits on the left, as in the other tools
+galleryBar({ grid: 'art-grid', cards: '.gcard', key: 'pixel-type-filters-art', ids: ['art-filters'] });
+galleryBar({ grid: 'icon-pack', cards: '.gcard', key: 'pixel-type-filters-icons', ids: ['icon-filters', 'icon-topics'] });
+galleryBar({ grid: 'ui-pins', cards: '.ui-pin', key: 'pixel-type-filters-ui', ids: ['ui-filters'] });
+galleryBar({ grid: 'cine-wall', cards: '.gcard' });
+$('cine-wall').previousElementSibling.after($('cine-filters'));
