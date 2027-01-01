@@ -9,6 +9,8 @@ An app for making animated pixel-art text (later icons, and picture-to-pixel vid
 - `src/icons.js`: our own pixel icons, 12x12 text grids drawn in one colour. `iconArt` makes the coloured versions (tones, shadow, tile); a version is written `heart@3sq@ff4d6d`. Newer icons are in `src/icon-sets/`, one file per theme; `node scripts/icon-sheet.js out.png [first] [count]` draws them on a sheet. `src/pictures.js`: multi-colour pictures, 16x16.
 - `src/scenes.js`: what sits behind the text. Skies, scenery and moving effects, all drawn by code.
 - `src/characters.js`: code-drawn people and robots. `drawBody` poses a faceless figure from a small skeleton (moves in `pose`) in a side, front or back view; `drawFace` draws a portrait with a reaction, and `pickReaction` chooses one from a line of speech. Shown in the Illustration view's Characters and Dialogue tabs; not yet part of clips or exports.
+- `src/gif.js`: reads a GIF, redraws it as pixel art (fewer pixels, one shared palette) and writes it back as a GIF. No outside library. Used by the Pixel Gif view, which is reached only from the footer link. The Convert tab also loads a GIF from a link and has a Giphy search window; the Giphy key is the user's own, typed into the app and kept in the browser's local storage, never in the code.
+- `src/giphy.js`: the Giphy ids behind the Pixel Gif gallery (`GIPHY_HOME`, 30 shown) and the extra picks in the search window. Only ids and names are kept here; the GIFs load from Giphy in the browser and are never saved into the project. `src/loops.js` holds 27 code-drawn reaction loops that are no longer shown anywhere.
 - `src/treatments.js`, `src/palettes.js`, `src/animations.js`: the style, colour and animation libraries.
 - `src/looks.js`: the recommended looks shown in the gallery, and `mixLook`, which generates new ones.
 - `src/export-node.js`: renders frames and pipes them to ffmpeg. `render.js` is the command-line way in.
@@ -39,6 +41,7 @@ An app for making animated pixel-art text (later icons, and picture-to-pixel vid
 ## Rules
 
 - Every font, icon and artwork is drawn fresh. Reference images set the style only; never copy one, and never bring in an outside font file.
+- The one exception to drawing everything fresh is Pixel Gif, which shows other people's GIFs from Giphy. Keep it to loading by id: never commit a GIF file or a converted copy.
 - No devil, demon or occult imagery in icons or art.
 - App buttons use Phosphor icons and custom dropdowns, never the browser's default dropdown.
 - Motion moves in steps (`stepRate`), and everything stays on the pixel grid. No smoothing or blur.

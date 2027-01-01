@@ -292,6 +292,54 @@
   </aside>
   </div>
 
+  <div class="view icons-view" data-view="gif" hidden>
+    <div class="gif-head"><div class="filters" id="gif-tabs" role="group"></div><span class="gif-by">Powered by GIPHY</span></div>
+    <div class="gif-grid" id="gif-grid"></div>
+    <div class="people" id="gif-make" hidden>
+      <div class="detail-stage gif-stage" id="gif-stage">
+        <canvas id="gif-canvas" class="pix" hidden></canvas>
+        <div class="gif-empty" id="gif-empty"><i class="ph ph-file-image"></i><span id="gif-note">Drop a GIF here</span></div>
+      </div>
+      <div class="detail-side">
+        <button type="button" class="btn" id="gif-pick"><i class="ph ph-upload-simple"></i>Choose a GIF</button>
+        <input type="file" id="gif-file" accept="image/gif" hidden>
+        <div class="row"><label for="gif-link">Link</label><input type="text" id="gif-link" spellcheck="false" autocomplete="off"></div>
+        <button type="button" class="btn" id="gif-load"><i class="ph ph-link"></i>Load link</button>
+        <button type="button" class="btn" id="gif-search-open"><i class="ph ph-magnifying-glass"></i>Search Giphy</button>
+        <div class="row" id="gif-cols-row"><label for="gif-cols">Pixels</label><input type="range" id="gif-cols" min="16" max="160" step="4"><output id="gif-cols-out"></output></div>
+        <div class="row"><label>Colours</label><div class="seg" id="gif-colours" role="group"></div></div>
+        <button type="button" class="btn primary" id="gif-save" disabled><i class="ph ph-download-simple"></i>Save GIF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="gif-modal" id="gif-modal" hidden>
+    <div class="gif-panel" role="dialog" aria-modal="true" aria-label="Search Giphy">
+      <div class="gif-bar">
+        <input type="text" id="gif-q" spellcheck="false" autocomplete="off" aria-label="Search Giphy">
+        <button type="button" class="btn" id="gif-q-go" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button>
+        <button type="button" class="btn" id="gif-modal-close" aria-label="Close"><i class="ph ph-x"></i></button>
+      </div>
+      <div class="gif-key" id="gif-key-box" hidden>
+        <span>Searching all of Giphy needs a free Giphy key. Paste yours here. It stays in this browser.</span>
+        <div class="gif-bar"><input type="text" id="gif-key" spellcheck="false" autocomplete="off" aria-label="Giphy key"><button type="button" class="btn primary" id="gif-key-save">Save key</button></div>
+      </div>
+      <div class="gif-results" id="gif-results"></div>
+      <div class="gif-end">
+        <span id="gif-status"></span>
+        <button type="button" class="btn" id="gif-more" hidden>More</button>
+        <button type="button" class="btn" id="gif-key-change">Giphy key</button>
+        <span class="gif-by">Powered by GIPHY</span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span>Pixel Type</span>
+    <button type="button" id="foot-gif">Pixel Gif</button>
+    <a href="https://github.com/salmonroe17/pixel-type" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i>GitHub</a>
+  </footer>
+
   <script type="module" src="/app/app.js"></script>
 </body>
 </html>

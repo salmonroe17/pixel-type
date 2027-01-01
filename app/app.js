@@ -1,4 +1,6 @@
 import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
+import { shrinkGif, reduceGif, writeGif } from '/src/gif.js';
+import { GIPHY_HOME, GIPHY_MORE, giphySmall } from '/src/giphy.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -436,7 +438,7 @@ loadPresets();
 
 let view = 'gallery', galleryFor = '';
 function showView(name) {
-  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved'].includes(name)) name = 'editor';
+  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif'].includes(name)) name = 'editor';
   view = name;
   const shown = name === 'saved' ? 'gallery' : name;   // Saved is the gallery showing only your favourites
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
@@ -1089,7 +1091,7 @@ showTab(localStorage.getItem('pixel-type-tab') || 'text');
 // and ?look=Tower%20defence opens that look in the editor.
 const asked = new URLSearchParams(location.search);
 const askedLook = LOOKS.find((l) => l.name.toLowerCase() === (asked.get('look') || '').toLowerCase());
-showView(['gallery', 'editor', 'icons', 'illustrations', 'saved'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
+showView(['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
 if (askedLook) openInEditor(lookItem(askedLook).spec, 'text');
 pixelateAll(document.body);
 
@@ -1098,6 +1100,7 @@ function tick(now) {
   if (bf !== brandShown) { draw($('brand-canvas'), renderFrame(BRAND, bf), 150, 22); brandShown = bf; }
   if (view === 'icons' && detail && iconTab === 'play') iconPlay.step();
   if (view === 'illustrations') peopleStep(now);
+  if (view === 'gif') gifStep(now);
   if (view === 'gallery') {
     // The hero's backdrop drifts slowly, and the middle cartridge plays its clip.
     const hb = Math.floor((now / 1000) * 8);
@@ -1198,3 +1201,224 @@ function peopleStep(now) {
   draw($('talk-canvas'), im.data, im.w, im.h);
 }
 buildPeople();
+
+// ---- Pixel Gif: any GIF redrawn as pixel art (reached from the footer) ----
+const gif = { bytes: null, name: 'pixel', small: null, art: null, cols: +localStorage.getItem('pixel-type-gif-cols') || 64, colours: +localStorage.getItem('pixel-type-gif-colours') || 16, at: 0, frame: -1, due: 0 };
+let gifTab = 'gallery', gifCards = [], gifShown = -1;
+function showGifTab() { $('gif-grid').hidden = gifTab !== 'gallery'; $('gif-make').hidden = gifTab !== 'convert'; gifShown = -1; gifFit(); }
+function gifFit() {
+  if (!gif.art) return;
+  const box = $('gif-stage').getBoundingClientRect(), c = $('gif-canvas');
+  const k = Math.min((box.width - 40) / gif.art.w, (box.height - 40) / gif.art.h);
+  const z = k >= 1 ? Math.floor(k) : k;
+  c.style.width = `${gif.art.w * z}px`; c.style.height = `${gif.art.h * z}px`;
+}
+function gifConvert(reshrink) {
+  if (!gif.bytes && !gif.small) return;
+  try {
+    if (gif.bytes && (reshrink || !gif.small)) gif.small = shrinkGif(gif.bytes, gif.cols);
+    gif.art = reduceGif(gif.small, gif.colours);
+  } catch (e) {
+    gif.bytes = gif.small = gif.art = null;
+    $('gif-note').textContent = e.message || 'That GIF could not be read.';
+  }
+  $('gif-canvas').hidden = !gif.art; $('gif-empty').hidden = !!gif.art; $('gif-save').disabled = !gif.art;
+  gif.frame = -1; gif.at = 0; gif.due = 0;
+  gifFit();
+}
+async function gifOpen(file) {
+  if (!file) return;
+  gif.bytes = new Uint8Array(await file.arrayBuffer());
+  $('gif-cols-row').hidden = false;
+  gif.name = file.name.replace(/\.gif$/i, '') || 'pixel';
+  gifConvert(true);
+}
+// Loads a GIF from a web address. A Giphy page address is turned into the address of its GIF file.
+async function gifOpenLink(text) {
+  let url = String(text || '').trim();
+  if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  const giphy = url.match(/giphy\.com\/(?:gifs|clips|stickers|embed)\/(?:[^/?#]*-)?([A-Za-z0-9]+)(?:[/?#]|$)/i) || url.match(/giphy\.com\/media\/(?:v1\.[^/]+\/)?([A-Za-z0-9]+)\//i);
+  if (giphy) url = `https://i.giphy.com/${giphy[1]}.gif`;
+  const fail = (why) => { gif.bytes = gif.small = gif.art = null; gifConvert(false); $('gif-canvas').hidden = true; $('gif-empty').hidden = false; $('gif-save').disabled = true; $('gif-note').textContent = why; };
+  $('gif-load').disabled = true;
+  try {
+    const res = await fetch(url, { headers: { Accept: 'image/gif' } });
+    if (!res.ok) throw new Error('missing');
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (String.fromCharCode(bytes[0], bytes[1], bytes[2]) !== 'GIF') { fail('That link is not a GIF file.'); return; }
+    gif.bytes = bytes; gif.name = (url.split(/[?#]/)[0].split('/').pop() || 'pixel').replace(/\.gif$/i, '') || 'pixel';
+    $('gif-cols-row').hidden = false;
+    gifConvert(true);
+  } catch {
+    fail('That site would not share the GIF. Save it, then drop it here.');
+  } finally { $('gif-load').disabled = false; }
+}
+// Giphy search window. The key is the user's own and is kept in this browser only.
+const giphy = { q: '', used: '', tries: [''], offset: 0, busy: false, key: () => localStorage.getItem('pixel-type-giphy-key') || '' };
+function giphyState(text) { $('gif-status').textContent = text; }
+const giphyCard = (id, title, small) => {
+  const img = el('img', { src: small, alt: title || 'GIF', loading: 'lazy' });
+  const b = el('button', { type: 'button' }, img);
+  b.onclick = () => { $('gif-modal').hidden = true; gifOpenLink(`https://i.giphy.com/${id}.gif`); };
+  return b;
+};
+// Without a key: a random handful from our own list, or the ones whose name matches the search.
+function giphyLocal() {
+  const all = [...GIPHY_HOME, ...GIPHY_MORE], q = giphy.q.toLowerCase();
+  const found = q ? all.filter((p) => q.split(/\s+/).every((w) => p.name.toLowerCase().includes(w))) : all.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).slice(0, 24).map((x) => x[1]);
+  $('gif-results').replaceChildren(...found.map((p) => giphyCard(p.id, p.name, giphySmall(p.id))));
+  $('gif-more').hidden = true;
+  $('gif-key-box').hidden = !(q && !found.length);
+  giphyState(q && !found.length ? 'Not in the built-in list.' : '');
+}
+async function giphyFetch(more) {
+  if (!giphy.key()) { giphyLocal(); return; }
+  if (giphy.busy) return;
+  giphy.busy = true;
+  if (!more) { giphy.offset = 0; $('gif-results').replaceChildren(); }
+  $('gif-more').hidden = true; giphyState('Loading');
+  try {
+    // A phrase Giphy knows nothing about is tried again with only its main words, then its longest word.
+    if (!more) {
+      const words = giphy.q.split(/\s+/).filter(Boolean), main = words.filter((w) => w.length > 3);
+      giphy.tries = [...new Set([giphy.q, main.join(' '), [...words].sort((a, b) => b.length - a.length)[0] || ''])].filter((t, i) => t || i === 0);
+      giphy.used = giphy.q;
+    }
+    let body = null, list = [];
+    for (const term of more ? [giphy.used] : giphy.tries) {
+      const url = `https://api.giphy.com/v1/gifs/${term ? 'search' : 'trending'}?api_key=${encodeURIComponent(giphy.key())}&limit=24&offset=${giphy.offset}&rating=pg-13${term ? `&q=${encodeURIComponent(term)}` : ''}`;
+      const res = await fetch(url);
+      if (res.status === 401 || res.status === 403) { giphyState('Giphy did not accept that key.'); $('gif-key-box').hidden = false; return; }
+      if (!res.ok) throw new Error('giphy');
+      body = await res.json(); list = body.data || [];
+      giphy.used = term;
+      if (list.length) break;
+    }
+    for (const g of list) {
+      const small = g.images?.fixed_width;
+      if (!small || !/^[A-Za-z0-9]+$/.test(g.id || '')) continue;
+      $('gif-results').append(giphyCard(g.id, g.title, small.webp || small.url));
+    }
+    giphy.offset += list.length;
+    const total = body.pagination?.total_count ?? giphy.offset;
+    $('gif-more').hidden = !list.length || giphy.offset >= total;
+    giphyState(!$('gif-results').children.length ? 'Nothing found.' : giphy.used !== giphy.q ? `Showing ${giphy.used}` : '');
+  } catch {
+    giphyState('Giphy could not be reached.');
+  } finally { giphy.busy = false; }
+}
+function giphyOpen() {
+  $('gif-modal').hidden = false;
+  $('gif-key-box').hidden = true;
+  $('gif-key-change').hidden = false;
+  if (!$('gif-results').children.length) giphyFetch(false);
+  $('gif-q').focus();
+}
+function buildGiphy() {
+  const search = () => { giphy.q = $('gif-q').value.trim(); giphyFetch(false); };
+  $('gif-search-open').onclick = giphyOpen;
+  $('gif-modal-close').onclick = () => { $('gif-modal').hidden = true; };
+  $('gif-modal').onclick = (e) => { if (e.target === $('gif-modal')) $('gif-modal').hidden = true; };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('gif-modal').hidden) $('gif-modal').hidden = true; });
+  $('gif-q-go').onclick = search;
+  $('gif-q').onkeydown = (e) => { if (e.key === 'Enter') search(); };
+  $('gif-more').onclick = () => giphyFetch(true);
+  const saveKey = () => { const k = $('gif-key').value.trim(); if (!k) return; localStorage.setItem('pixel-type-giphy-key', k); $('gif-key').value = ''; $('gif-key-box').hidden = true; giphyFetch(false); };
+  $('gif-key-save').onclick = saveKey;
+  $('gif-key').onkeydown = (e) => { if (e.key === 'Enter') saveKey(); };
+  $('gif-key-change').onclick = () => { $('gif-key-box').hidden = false; $('gif-key').focus(); };
+}
+// The gallery: Giphy GIFs loaded a few at a time and redrawn as pixel art.
+function gifOpenBytes(bytes, name) {
+  gif.bytes = bytes; gif.name = name; gif.small = null;
+  $('gif-cols-row').hidden = false;
+  gifTab = 'convert'; showGifTab();
+  gifConvert(true);
+  for (const r of refreshers) r();
+}
+let gifLoading = 0, gifStarted = false;
+function gifLoadNext() {
+  while (gifLoading < 4) {
+    const c = gifCards.find((x) => x.state === 'wait');
+    if (!c) return;
+    c.state = 'busy'; gifLoading++;
+    fetch(giphySmall(c.pick.id)).then((r) => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then((buf) => {
+      c.bytes = new Uint8Array(buf);
+      c.art = reduceGif(shrinkGif(c.bytes, 80), 24);
+      c.state = 'ready'; c.frame = -1; c.due = 0;
+      c.canvas.width = c.art.w; c.canvas.height = c.art.h;
+    }).catch(() => { c.state = 'gone'; c.b.hidden = true; }).finally(() => { gifLoading--; gifLoadNext(); });
+  }
+}
+function gifPaint(canvas, a, f) {
+  const idx = a.frames[f], data = new Uint8ClampedArray(a.w * a.h * 4);
+  for (let i = 0; i < idx.length; i++) {
+    const c = a.palette[idx[i]];
+    if (idx[i] !== a.transparent && c) { data[i * 4] = c[0]; data[i * 4 + 1] = c[1]; data[i * 4 + 2] = c[2]; data[i * 4 + 3] = 255; }
+  }
+  draw(canvas, data, a.w, a.h);
+}
+function gifStep(now) {
+  if (gifTab === 'gallery') {
+    if (!gifStarted) { gifStarted = true; gifLoadNext(); }
+    for (const c of gifCards) {
+      if (c.state !== 'ready' || (c.frame >= 0 && now < c.due)) continue;
+      c.frame = c.frame < 0 ? 0 : (c.frame + 1) % c.art.frames.length;
+      c.due = Math.max(now - 200, c.due || now) + c.art.delays[c.frame];
+      gifPaint(c.canvas, c.art, c.frame);
+    }
+    return;
+  }
+  const a = gif.art;
+  if (!a) return;
+  if (gif.frame >= 0 && now < gif.due) return;
+  gif.frame = gif.frame < 0 ? 0 : (gif.frame + 1) % a.frames.length;
+  gif.due = Math.max(now, gif.due || now) + a.delays[gif.frame];
+  if (now > gif.due) gif.due = now + a.delays[gif.frame];
+  gifPaint($('gif-canvas'), a, gif.frame);
+}
+function buildGif() {
+  const cols = $('gif-cols');
+  let wait = 0;
+  cols.value = gif.cols; $('gif-cols-out').textContent = gif.cols;
+  cols.oninput = () => {
+    gif.cols = +cols.value; $('gif-cols-out').textContent = gif.cols;
+    localStorage.setItem('pixel-type-gif-cols', gif.cols);
+    clearTimeout(wait); wait = setTimeout(() => { if (gif.bytes) gifConvert(true); }, 120);
+  };
+  segmented($('gif-colours'), [4, 8, 16, 32, 64].map((n) => [n, String(n)]), () => gif.colours, (v) => {
+    gif.colours = +v; localStorage.setItem('pixel-type-gif-colours', v);
+    gifConvert(false);
+    for (const r of refreshers) r();
+  });
+  segmented($('gif-tabs'), [['gallery', 'Gallery'], ['convert', 'Convert a GIF']], () => gifTab, (v) => { gifTab = v; showGifTab(); for (const r of refreshers) r(); });
+  gifCards = GIPHY_HOME.map((pick) => {
+    const canvas = el('canvas', { className: 'pix', width: 4, height: 3 });
+    const b = el('button', { type: 'button', className: 'gif-card' }, canvas, el('span', { textContent: pick.name }));
+    const c = { pick, canvas, b, state: 'wait' };
+    b.onclick = () => { if (c.state === 'ready') gifOpenBytes(c.bytes, pick.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); };
+    return c;
+  });
+  $('gif-grid').replaceChildren(...gifCards.map((c) => c.b));
+  $('gif-pick').onclick = () => $('gif-file').click();
+  $('gif-load').onclick = () => gifOpenLink($('gif-link').value);
+  $('gif-link').onkeydown = (e) => { if (e.key === 'Enter') gifOpenLink($('gif-link').value); };
+  $('gif-file').onchange = () => { gifOpen($('gif-file').files[0]); $('gif-file').value = ''; };
+  const stage = $('gif-stage');
+  stage.ondragover = (e) => { e.preventDefault(); stage.classList.add('over'); };
+  stage.ondragleave = () => stage.classList.remove('over');
+  stage.ondrop = (e) => { e.preventDefault(); stage.classList.remove('over'); gifOpen(e.dataTransfer.files[0]); };
+  $('gif-save').onclick = () => {
+    if (!gif.art) return;
+    const scale = Math.max(1, Math.min(12, Math.round(640 / gif.art.w)));
+    const a = el('a', { href: URL.createObjectURL(new Blob([writeGif(gif.art, scale)], { type: 'image/gif' })), download: `${gif.name}-pixel.gif` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $('foot-gif').onclick = () => { gifTab = 'gallery'; showGifTab(); for (const r of refreshers) r(); showView('gif'); };
+  addEventListener('resize', gifFit);
+  for (const r of refreshers) r();
+}
+buildGif();
+buildGiphy();
