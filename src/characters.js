@@ -122,7 +122,7 @@ function pose(move, t) {
   } else if (move === 'tired') {        // bent over, hands to the knees, heaving
     P.lean = 36 + s * 4; P.hF = 28; P.kF = 46; P.hB = -8; P.kB = 34; P.sF = 4; P.eF = 6; P.sB = -4; P.eB = 6; P.nod = 3 + s; P.bob = s > 0 ? 1 : 0;
   } else if (move === 'kneel') {        // down on one knee, spent
-    P.lean = 24 + s * 3; P.hF = 85; P.kF = 95; P.hB = -5; P.kB = 100; P.sF = 10; P.eF = 10; P.sB = -10; P.eB = 15; P.nod = 3;
+    P.lean = 12 + s * 3; P.hF = 88; P.kF = 88; P.hB = -22; P.kB = 68; P.sF = 24 + s * 2; P.eF = 4; P.sB = -14; P.eB = 6; P.nod = 2 + (s > 0 ? 1 : 0);
   } else if (move === 'cheer') {
     P.sF = 138 + s * 14; P.sB = -138 - s * 14; P.eF = P.eB = 14; P.air = Math.abs(s) * 4; P.kF = P.kB = 10 * (1 - Math.abs(s)); P.hF = 8; P.hB = -8;
   }

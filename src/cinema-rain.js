@@ -30,7 +30,7 @@ const A = CAST.find((c) => c.name === 'Striker'), B = CAST.find((c) => c.name ==
 // The fight, beat by beat, about half a minute, then it starts over. Each beat: seconds, each
 // fighter's move, where each slides from and to, and the blow, if one lands: when in the beat
 // (0 to 1), who takes it ('a' or 'b'), how hard ('light', 'heavy' or 'block'), how high above
-// the ground, and whether the sky answers with lightning.
+// the ground, and whether the sky answers with lightning. `turn` names a fighter who faces away for the beat.
 const hit = (at, on, kind = 'light', high = 62, strike = false) => ({ at, on, kind, high, strike });
 const BEATS = [
   // they close in and test each other
@@ -66,7 +66,7 @@ const BEATS = [
   { d: 1.7, a: 'kneel', b: 'down', ax: [250, 250], bx: [318, 318] },
   { d: 1.9, a: 'kneel', b: 'down', ax: [250, 250], bx: [318, 318] },
   { d: 1.5, a: 'tired', b: 'getup', ax: [250, 250], bx: [318, 316] },
-  { d: 1.6, a: 'walk', b: 'walk', ax: [250, 188], bx: [316, 294] },
+  { d: 1.6, a: 'walk', b: 'walk', ax: [250, 188], bx: [316, 294], turn: 'a' },   // a turns and walks back to the start
 ];
 const FIGHT = BEATS.reduce((s, b) => s + b.d, 0), LOOPING = new Set(['idle', 'walk', 'run', 'guard', 'stagger', 'tired', 'kneel', 'down']);
 const OUT_OF_BREATH = new Set(['tired', 'kneel', 'down', 'getup', 'stagger']);
@@ -168,7 +168,7 @@ export function drawRain(t, settings = {}) {
     else if (move === 'flip' || move === 'backflip') k = clamp((u - 0.08) / 0.84);
     return MID + (from + (to - from) * k - MID) * BIG - cam;
   };
-  const fighters = [{ who: A, id: 'a', move: beat.a, x: slide(beat.ax, 'a', beat.a), flip: false }, { who: B, id: 'b', move: beat.b, x: slide(beat.bx, 'b', beat.b), flip: true }];
+  const fighters = [{ who: A, id: 'a', move: beat.a, x: slide(beat.ax, 'a', beat.a), flip: beat.turn === 'a' }, { who: B, id: 'b', move: beat.b, x: slide(beat.bx, 'b', beat.b), flip: true }];
   const glowAt = (x) => lamps.reduce((s, l) => Math.max(s, l.on * Math.exp(-Math.abs(x - l.x) / 80)), 0);
   const splashes = [], puffs = [];
   for (const f of fighters) {
