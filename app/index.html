@@ -68,6 +68,11 @@
 
   <div class="view icons-view" data-view="illustrations" hidden>
     <div id="art-browse">
+      <section class="art-hero" id="art-hero" tabindex="0">
+        <button class="icon-btn" id="art-hero-prev" aria-label="Previous world"><i class="ph ph-caret-left"></i></button>
+        <div class="art-slides"><canvas class="pix art-side" id="art-hero-a" width="4" height="4"></canvas><div class="art-main" id="art-hero-main"><canvas class="pix" id="art-hero-b" width="4" height="4"></canvas><div class="art-hero-name" id="art-hero-name"></div></div><canvas class="pix art-side" id="art-hero-c" width="4" height="4"></canvas></div>
+        <button class="icon-btn" id="art-hero-next" aria-label="Next world"><i class="ph ph-caret-right"></i></button>
+      </section>
       <div class="filters" id="art-filters" role="group"></div>
       <div class="masonry" id="art-grid"></div>
       <div class="gif-none" id="art-none" hidden>No saved illustrations yet.</div>
@@ -84,6 +89,8 @@
       <div class="detail-side">
         <div class="row" id="art-in-row"><label>Entrance</label><div class="dd" id="art-in"></div></div>
         <button type="button" class="btn primary" id="art-use"><i class="ph ph-arrow-square-out"></i><span id="art-use-label"></span></button>
+        <button type="button" class="btn primary" id="art-set-out" hidden><i class="ph ph-download-simple"></i><span>Export for green screen</span></button>
+        <p class="status" id="art-set-status" hidden></p>
       </div>
     </div>
     <div id="art-chars" hidden>

@@ -214,7 +214,8 @@ function mushroom(t) {
   const a = new Art(32, 34), f = Math.floor(t * ART_FPS), up = (f >> 3) % 2, y = -up * 2, S = T('#fff1d8', '#e8d4b0', '#b09870');
   a.rect(11, 16 + y, 10, 11, S[1]); a.rect(11, 16 + y, 2, 11, S[0]); a.rect(18, 16 + y, 3, 11, S[2]); a.rect(11, 16 + y, 10, 2, S[2]);
   cut(a, [11, 26 + y], [20, 26 + y]);
-  ell(a, 16, 15 + y, 12, 11, RED, (px, py) => py <= 15 + y); a.rect(5, 16 + y, 22, 1, RED[2]);
+  const CAP = T('#8fe6d8', '#2fa89a', '#176a6c');   // a teal cap, our own colours
+  ell(a, 16, 15 + y, 12, 11, CAP, (px, py) => py <= 15 + y); a.rect(5, 16 + y, 22, 1, CAP[2]);
   for (const [x, yy, w, h] of [[8, 9, 4, 3], [15, 5, 5, 4], [22, 10, 3, 3]]) { a.rect(x, yy + y, w, h, S[0]); cut(a, [x, yy + y], [x + w - 1, yy + y + h - 1]); }
   a.put(8, 7 + y, HLT); a.put(9, 6 + y, HLT);
   a.outline(INK); floor(a, 30, 8 + up * 2, 24 - up * 2);
@@ -505,19 +506,34 @@ function shop(t) {
   return a.px;
 }
 
+// One sail at each of the four held angles, set out in grid steps so every edge is a tidy stair:
+// i runs out along the spar, j across the cloth.
+const SAILS = [
+  { L: 21, i0: 5, W: 6, at: (i, j) => [[i, j]] },
+  { L: 19, i0: 5, W: 7, at: (i, j) => { const x = i - (j >> 1); return [[x, j + (x >> 1)]]; } },
+  { L: 15, i0: 4, W: 4, at: (i, j) => [[i - j, i + j], [i - j + 1, i + j]] },
+  { L: 19, i0: 5, W: 7, at: (i, j) => { const x = i + ((j + 1) >> 1); return [[(x >> 1) - j, x]]; } },
+];
 function windmill(t) {
-  const a = new Art(58, 66), f = Math.floor(t * ART_FPS), st = (f >> 2) % 4;
-  poly(a, [[20, 60], [24, 27], [34, 27], [38, 60]], (x, y) => { const k = ((y - 27) * 4) / 33; return y >= 57 ? (x > 32 + k ? STONE[2] : STONE[1]) : x < 26 - k ? WALL[0] : x > 30 + k ? WALL[2] : WALL[1]; });
-  box3(a, 26, 49, 6, 8, BROWN, 2, 0); cut(a, [26, 49], [31, 49]); a.rect(27, 37, 4, 5, hex('#2a3a6a')); a.rect(27, 42, 4, 1, WALL[0]); a.rect(24, 46, 3, 1, WALL[2]); a.rect(31, 33, 3, 1, WALL[2]);
-  poly(a, [[21, 27], [29, 17], [37, 27]], (x, y) => (y >= 26 ? ROOF[2] : x < 29 ? (x + y < 47 ? ROOF[0] : ROOF[1]) : ROOF[2]));
-  for (let k = 0; k < 4; k++) {                                      // four sails, turning in four held steps
-    const an = ((st * 22.5 + k * 90) * Math.PI) / 180, c = Math.cos(an), s = Math.sin(an), P = (r, q) => [Math.round(29 + c * r - s * q), Math.round(25 + s * r + c * q)];
-    poly(a, [P(6, 1), P(21, 1), P(21, 6), P(6, 6)], PAPER[0]);
-    a.line(...P(6, 6), ...P(21, 6), PAPER[2]); for (const r of [11, 16]) a.line(...P(r, 1), ...P(r, 6), PAPER[1]);
-    a.line(...P(0, 0), ...P(22, 0), BROWN[2]);
+  const a = new Art(58, 76), f = Math.floor(t * ART_FPS), S = SAILS[(f >> 2) % 4], HX = 29, HY = 23, FOOT = [STONE[1], STONE[2], IRON[2]];
+  // a stout stone tower on a darker foot
+  poly(a, [[15, 69], [21, 25], [37, 25], [43, 69]], (x, y) => { const k = ((y - 25) * 6) / 44, m = y >= 65 ? FOOT : STONE; return x < 25 - k ? m[0] : x > 32 + k ? m[2] : m[1]; });
+  a.rect(21, 25, 17, 1, STONE[2]);
+  box3(a, 26, 55, 7, 10, BROWN, 2, 0); a.put(26, 55, STONE[1]); a.put(32, 55, STONE[1]); a.rect(29, 56, 1, 9, BROWN[2]); a.put(28, 60, GOLD[0]);
+  a.rect(27, 46, 5, 6, hex('#2a3a6a')); a.rect(29, 46, 1, 6, STONE[2]); a.rect(26, 52, 7, 1, STONE[0]); a.put(27, 46, GLASS[1]);
+  a.rect(34, 49, 3, 1, STONE[2]); a.rect(21, 59, 3, 1, STONE[2]); a.rect(35, 61, 3, 1, STONE[2]);
+  // the cap
+  [2, 4, 5, 6, 7, 8, 8, 9, 9, 9, 9, 9].forEach((hw, r) => { const y = 13 + r; for (let x = HX - hw; x <= HX + hw; x++) a.put(x, y, r === 11 ? ROOF[2] : x > HX + 3 ? ROOF[2] : x < HX - 3 && r < 8 ? ROOF[0] : ROOF[1]); });
+  a.put(HX, 12, GOLD[0]);
+  // four sails, turning in four held steps
+  const mid = (S.W + 1) >> 1;
+  for (let k = 0; k < 4; k++) {
+    const P = (x, y, c) => { for (let n = 0; n < k; n++) [x, y] = [-y, x]; a.put(HX + x, HY + y, c); };
+    for (let i = S.i0; i <= S.L; i++) for (let j = 1; j <= S.W; j++) for (const [x, y] of S.at(i, j)) P(x, y, j === S.W || i === S.L || i === S.i0 ? BROWN[1] : (i - S.i0) % 4 === 0 || j === mid ? PAPER[2] : PAPER[0]);
+    for (let i = 0; i <= S.L; i++) { const [x, y] = S.at(i, 0)[0]; P(x, y, BROWN[2]); }
   }
-  orb(a, 29, 25, 2, IRON);
-  a.outline(INK); floor(a, 62, 16, 42);
+  orb(a, HX, HY, 2, IRON);
+  a.outline(INK); floor(a, 72, 11, 47);
   return a.px;
 }
 
@@ -575,21 +591,24 @@ function tent(t) {
 }
 
 function watchtower(t) {
-  let a = new Art(46, 66); const f = Math.floor(t * ART_FPS), lx = [17, 19, 22, 25, 27, 25, 22, 19][(f >> 3) % 8], big = (f >> 2) % 3 !== 1, ph = (f >> 2) % 2, ST = T('#f4dc92', '#cca64e', '#8a6a2a');
-  a.line(14, 58, 31, 42, BROWN[2]); a.line(31, 58, 14, 42, BROWN[2]); a.line(15, 41, 30, 30, BROWN[2]); a.line(30, 41, 15, 30, BROWN[2]);
-  for (let y = 28; y <= 61; y++) { const k = Math.round(((y - 28) * 4) / 33); a.rect(13 - k, y, 3, 1, BROWN[1]); a.put(13 - k, y, BROWN[0]); a.rect(30 + k, y, 3, 1, BROWN[2]); a.put(30 + k, y, BROWN[1]); }
-  a.rect(10, 41, 26, 2, BROWN[1]); a.rect(10, 41, 26, 1, BROWN[0]);
-  a.rect(21, 28, 1, 33, BROWN[0]); a.rect(25, 28, 1, 33, BROWN[1]); for (let y = 31; y < 60; y += 4) a.rect(22, y, 3, 1, BROWN[1]);   // the ladder
-  a.rect(7, 25, 32, 3, BROWN[0]); a.rect(7, 27, 32, 1, BROWN[2]); a.rect(7, 25, 32, 1, HLT); a.rect(35, 25, 4, 2, BROWN[1]);
-  a.rect(10, 14, 26, 11, BROWN[1]); a.rect(10, 14, 2, 11, BROWN[0]); a.rect(32, 14, 4, 11, BROWN[2]); a.rect(10, 14, 26, 2, BROWN[2]);
-  a.rect(15, 17, 16, 6, DARK); a.rect(14, 23, 18, 1, BROWN[0]);
-  orb(a, lx, 20, big ? 3 : 2, T('#c8781e', '#9a5216', '#74380f'), (x, y) => x >= 15 && x < 31 && y >= 17 && y < 23);   // the lookout walks the window with a lantern
-  a.rect(lx, 19, 2, 3, FIRE[1]); a.put(lx, 20, HLT);
-  poly(a, [[5, 15], [23, 4], [41, 15]], (x, y) => (y >= 14 ? ST[2] : x < 23 ? (y < 7 ? ST[0] : ST[1]) : ST[2]));
-  for (const [x, y] of [[14, 11], [19, 9], [11, 13], [21, 12]]) a.rect(x, y, 3, 1, ST[0]); for (const [x, y] of [[27, 10], [32, 12]]) a.rect(x, y, 3, 1, ST[1]);   // straws
-  a.rect(23, 0, 1, 4, STEEL[1]); a.rect(24, 0 + ph, 3, 2, RED[1]); a.rect(27, 1 - ph, 2, 2, RED[2]);
-  a = lift(a, 2);
-  a.outline(INK); floor(a, 65, 6, 39);
+  const a = new Art(50, 68), f = Math.floor(t * ART_FPS), sw = [-1, 0, 1, 0][(f >> 2) % 4], ph = (f >> 2) % 2, ST = T('#f4dc92', '#cca64e', '#8a6a2a'), BACK = hex('#4a2a18');
+  // the back pair of legs, in shadow
+  a.rect(18, 32, 2, 27, BACK); a.rect(26, 32, 2, 27, BACK);
+  // the front brace, then the front legs
+  a.line(13, 59, 32, 35, BROWN[0]); a.line(13, 60, 32, 36, BROWN[1]); a.line(13, 61, 32, 37, BROWN[2]);
+  for (let y = 32; y <= 63; y++) { const k = Math.round(((y - 32) * 3) / 31); a.rect(11 - k, y, 3, 1, BROWN[1]); a.put(11 - k, y, BROWN[0]); a.rect(32 + k, y, 3, 1, BROWN[2]); a.put(32 + k, y, BROWN[1]); }
+  // a ladder up the right side
+  a.rect(40, 26, 1, 38, BROWN[0]); a.rect(44, 26, 1, 38, BROWN[2]); for (let y = 30; y < 63; y += 4) a.rect(41, y, 3, 1, BROWN[1]);
+  // the deck
+  a.rect(6, 29, 34, 3, BROWN[0]); a.rect(6, 29, 34, 1, HLT); a.rect(6, 31, 34, 1, BROWN[2]); a.rect(36, 30, 4, 1, BROWN[1]);
+  // the cabin, a lantern swinging in its window
+  a.rect(10, 18, 26, 11, BROWN[1]); a.rect(10, 18, 2, 11, BROWN[0]); a.rect(32, 18, 4, 11, BROWN[2]); a.rect(10, 18, 26, 1, BROWN[2]);
+  a.rect(15, 20, 16, 6, DARK); a.rect(14, 26, 18, 1, BROWN[0]);
+  a.put(22 + (sw > 0 ? 1 : 0), 20, IRON[0]); a.rect(21 + sw, 21, 3, 1, IRON[1]); a.rect(21 + sw, 22, 3, 3, FIRE[1]); a.put(22 + sw, 23, HLT); a.rect(21 + sw, 25, 3, 1, IRON[2]);
+  // the roof, in flat bands
+  poly(a, [[4, 17], [22, 6], [23, 6], [41, 17]], (x, y) => (y >= 16 ? ST[2] : x < 23 ? (y < 10 ? ST[0] : ST[1]) : y < 10 ? ST[1] : ST[2]));
+  a.rect(22, 1, 1, 5, STEEL[1]); a.rect(23, 1 + ph, 3, 2, RED[1]); a.rect(26, 2 - ph, 2, 2, RED[2]);
+  a.outline(INK); floor(a, 65, 5, 46);
   return a.px;
 }
 
@@ -614,17 +633,22 @@ function barn(t) {
 // ================= vehicles =================
 
 function rocket(t) {
-  const a = new Art(34, 60), f = Math.floor(t * ART_FPS), up = (f >> 3) % 2, y = 2 - up * 2, ph = (f >> 1) % 3, PT = T('#c8f0ff', '#5ab8f0', '#2a6aa8');
-  poly(a, [[11, 32 + y], [4, 41 + y], [4, 45 + y], [11, 40 + y]], (x) => (x < 6 ? RED[0] : RED[1])); poly(a, [[23, 32 + y], [30, 41 + y], [30, 45 + y], [23, 40 + y]], RED[2]);
-  a.rect(11, 14 + y, 13, 26, WHT[1]); a.rect(11, 14 + y, 3, 26, WHT[0]); a.rect(20, 14 + y, 4, 26, WHT[2]);
-  poly(a, [[17, 2 + y], [18, 2 + y], [24, 14 + y], [11, 14 + y]], (x, yy) => (x < 15 ? RED[0] : x > 19 ? RED[2] : RED[1]));
-  a.rect(11, 14 + y, 13, 1, RED[2]); a.rect(11, 34 + y, 13, 2, RED[1]); a.rect(20, 34 + y, 4, 2, RED[2]); a.rect(11, 34 + y, 3, 2, RED[0]);
-  orb(a, 17, 22 + y, 4, STEEL); orb(a, 17, 22 + y, 3, PT); a.put(15, 20 + y, HLT);
-  a.rect(16, 36 + y, 3, 6, RED[1]); a.rect(16, 36 + y, 1, 6, RED[0]);                       // the fin that faces us
-  a.put(13, 29 + y, WHT[2]); a.put(13, 17 + y, WHT[2]); a.put(21, 29 + y, STEEL[2]);
-  a.rect(13, 40 + y, 9, 2, IRON[1]); a.rect(13, 40 + y, 9, 1, IRON[0]); a.rect(19, 40 + y, 3, 2, IRON[2]);
-  flame(a, 17, 43 + y, ph, 'big', -1);
-  a.outline(INK); floor(a, 57, 10 + up * 2, 24 - up * 2);
+  const a = new Art(34, 64), f = Math.floor(t * ART_FPS), up = (f >> 3) % 2, y = 2 - up * 2, ph = (f >> 1) % 3, PT = T('#c8f0ff', '#5ab8f0', '#2a6aa8');
+  poly(a, [[10, 33 + y], [3, 43 + y], [3, 48 + y], [10, 42 + y]], (x) => (x < 5 ? RED[0] : RED[1])); poly(a, [[24, 33 + y], [31, 43 + y], [31, 48 + y], [24, 42 + y]], RED[2]);
+  a.rect(10, 18 + y, 15, 24, WHT[1]); a.rect(10, 18 + y, 3, 24, WHT[0]); a.rect(21, 18 + y, 4, 24, WHT[2]);
+  [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7].forEach((hw, r) => { for (let x = 17 - hw; x <= 17 + hw; x++) a.put(x, 2 + y + r, x > 20 ? RED[2] : x < 13 || (hw > 1 && x === 17 - hw) ? RED[0] : RED[1]); });
+  a.rect(10, 18 + y, 15, 1, RED[2]); a.rect(10, 36 + y, 15, 2, RED[1]); a.rect(21, 36 + y, 4, 2, RED[2]); a.rect(10, 36 + y, 3, 2, RED[0]);
+  a.rect(13, 34 + y, 8, 1, WHT[2]);
+  // the porthole: a dark ring, round glass and one glint
+  for (let dy = -5; dy <= 5; dy++) { const hw = [5, 5, 5, 4, 3, 2][Math.abs(dy)], gw = [3, 3, 2, 1, -1, -1][Math.abs(dy)]; for (let dx = -hw; dx <= hw; dx++) {
+    const v = dx + dy;
+    a.put(17 + dx, 26 + y + dy, Math.abs(dx) <= gw ? (v >= 3 ? PT[2] : PT[1]) : v < -4 ? IRON[0] : v > 3 ? IRON[2] : IRON[1]);
+  } }
+  a.put(15, 25 + y, HLT); a.put(16, 24 + y, HLT);
+  a.rect(16, 38 + y, 3, 4, RED[1]); a.rect(16, 38 + y, 1, 4, RED[0]);                       // the fin that faces us
+  a.rect(12, 42 + y, 11, 2, IRON[1]); a.rect(12, 42 + y, 11, 1, IRON[0]); a.rect(19, 42 + y, 4, 2, IRON[2]);
+  flame(a, 17, 44 + y, ph, 'big', -1);
+  a.outline(INK); floor(a, 60, 10 + up * 2, 24 - up * 2);
   return a.px;
 }
 
@@ -643,17 +667,17 @@ function car(t) {
 }
 
 function pickup(t) {
-  const a = new Art(62, 36), f = Math.floor(t * ART_FPS), up = (f >> 2) % 4 === 0 ? 1 : 0, y = 2 - up, cb = (f >> 2) % 4 === 1 ? 1 : 0, sp = (f >> 1) % 4, B = T('#a4d4ff', '#3a78d8', '#1f428c');
-  box3(a, 8, 5 + y - cb, 9, 8, BROWN, 2, 1); a.rect(12, 6 + y - cb, 1, 6, BROWN[2]); box3(a, 19, 7 + y - cb, 8, 6, GOLD, 2, 1); a.rect(19, 9 + y - cb, 8, 1, GOLD[2]); a.rect(22, 7 + y - cb, 1, 6, BROWN[2]);   // a crate and a hay bale in the back
-  a.rect(4, 12 + y, 30, 6, B[1]); a.rect(4, 12 + y, 30, 1, B[0]); a.rect(6, 15 + y, 26, 1, B[2]);
-  poly(a, [[33, 18 + y], [33, 5 + y], [45, 5 + y], [50, 12 + y], [50, 18 + y]], B[1]); a.rect(33, 5 + y, 12, 1, B[0]); a.rect(33, 6 + y, 1, 12, B[0]);
-  poly(a, [[36, 7 + y], [44, 7 + y], [48, 12 + y], [48, 13 + y], [36, 13 + y]], GLASS[1]); a.line(38, 11 + y, 41, 8 + y, GLASS[0]); a.rect(36, 13 + y, 13, 1, GLASS[2]);
-  a.rect(50, 13 + y, 8, 5, B[1]); a.rect(50, 13 + y, 8, 1, B[0]);
-  a.rect(4, 18 + y, 54, 6, B[1]); a.rect(4, 22 + y, 54, 2, B[2]); a.rect(54, 14 + y, 4, 8, B[2]);
-  a.rect(34, 15 + y, 1, 7, B[2]); a.rect(47, 15 + y, 1, 7, B[2]); a.rect(37, 16 + y, 2, 1, B[2]); a.rect(8, 20 + y, 18, 1, B[0]);
-  a.rect(57, 15 + y, 1, 3, HLT); a.rect(4, 19 + y, 1, 3, RED[1]); a.rect(56, 21 + y, 4, 2, STEEL[1]); a.rect(56, 21 + y, 4, 1, STEEL[0]); a.rect(2, 21 + y, 4, 2, STEEL[1]);
-  for (const cx of [15, 47]) { orb(a, cx, 23, 6, [DARK, DARK, DARK], (px, py) => py <= 25 + y); orb(a, cx, 27, 5, TYRE); a.rect(cx - 1, 26, 3, 3, STEEL[1]); a.put(cx + [-1, 1, 1, -1][sp], 27 + [-1, -1, 1, 1][sp], STEEL[0]); a.put(cx, 27, STEEL[2]); }
-  a.outline(INK); floor(a, 33, 5, 57);
+  const a = new Art(68, 34), f = Math.floor(t * ART_FPS), up = (f >> 2) % 4 === 0 ? 1 : 0, y = -2 - up, cb = (f >> 2) % 4 === 1 ? 1 : 0, sp = (f >> 1) % 4, B = T('#a4d4ff', '#3a78d8', '#1f428c');
+  box3(a, 8, 6 + y - cb, 9, 9, BROWN, 2, 1); a.rect(12, 7 + y - cb, 1, 7, BROWN[2]); box3(a, 19, 8 + y - cb, 9, 7, GOLD, 2, 1); a.rect(19, 11 + y - cb, 9, 1, GOLD[2]); a.rect(23, 8 + y - cb, 1, 7, BROWN[2]);   // a crate and a hay bale in the back
+  a.rect(4, 14 + y, 28, 4, B[1]); a.rect(4, 14 + y, 28, 1, B[0]);
+  poly(a, [[31, 17 + y], [31, 5 + y], [45, 5 + y], [51, 14 + y], [51, 17 + y]], B[1]); a.rect(31, 5 + y, 15, 1, B[0]); a.rect(31, 6 + y, 1, 11, B[0]);
+  poly(a, [[34, 7 + y], [44, 7 + y], [48, 13 + y], [34, 13 + y]], GLASS[1]); a.line(36, 11 + y, 39, 8 + y, GLASS[0]); a.rect(34, 13 + y, 15, 1, GLASS[2]);
+  a.rect(51, 14 + y, 11, 4, B[1]); a.rect(51, 14 + y, 11, 1, B[0]);
+  a.rect(4, 17 + y, 58, 11, B[1]); a.rect(4, 26 + y, 58, 2, B[2]); a.rect(59, 15 + y, 3, 13, B[2]);
+  a.rect(32, 15 + y, 1, 11, B[2]); a.rect(48, 15 + y, 1, 11, B[2]); a.rect(35, 19 + y, 3, 1, B[2]); a.rect(7, 20 + y, 22, 1, B[0]); a.rect(6, 17 + y, 24, 1, B[2]);
+  a.rect(61, 17 + y, 1, 3, HLT); a.rect(4, 18 + y, 1, 3, RED[1]); a.rect(60, 24 + y, 4, 2, STEEL[1]); a.rect(60, 24 + y, 4, 1, STEEL[0]); a.rect(2, 24 + y, 4, 2, STEEL[1]);
+  for (const cx of [16, 50]) { orb(a, cx, 24, 6, [DARK, DARK, DARK], (px, py) => py <= 27 + y); orb(a, cx, 25, 4, TYRE); a.rect(cx - 1, 24, 3, 3, STEEL[1]); a.put(cx + [-1, 1, 1, -1][sp], 25 + [-1, -1, 1, 1][sp], STEEL[0]); a.put(cx, 25, STEEL[2]); }
+  a.outline(INK); floor(a, 30, 5, 63);
   return a.px;
 }
 
@@ -751,15 +775,15 @@ export const PIECES = [
   { id: 'ob-park-bench', name: 'Park bench', kind: 'objects', w: 52, h: 34, draw: bench },
   { id: 'ob-cottage', name: 'Cottage', kind: 'objects', w: 56, h: 62, draw: cottage },
   { id: 'ob-shop', name: 'Shop with awning', kind: 'objects', w: 54, h: 54, draw: shop },
-  { id: 'ob-windmill', name: 'Windmill', kind: 'objects', w: 58, h: 66, draw: windmill },
+  { id: 'ob-windmill', name: 'Windmill', kind: 'objects', w: 58, h: 76, draw: windmill },
   { id: 'ob-lighthouse', name: 'Lighthouse', kind: 'objects', w: 64, h: 64, draw: lighthouse },
   { id: 'ob-castle-tower', name: 'Castle tower', kind: 'objects', w: 44, h: 64, draw: castleTower },
   { id: 'ob-tent', name: 'Tent', kind: 'objects', w: 52, h: 42, draw: tent },
-  { id: 'ob-watchtower', name: 'Watchtower', kind: 'objects', w: 46, h: 68, draw: watchtower },
+  { id: 'ob-watchtower', name: 'Watchtower', kind: 'objects', w: 50, h: 68, draw: watchtower },
   { id: 'ob-barn', name: 'Barn', kind: 'objects', w: 58, h: 58, draw: barn },
-  { id: 'ob-rocket', name: 'Rocket', kind: 'objects', w: 34, h: 60, draw: rocket },
+  { id: 'ob-rocket', name: 'Rocket', kind: 'objects', w: 34, h: 64, draw: rocket },
   { id: 'ob-small-car', name: 'Small car', kind: 'objects', w: 54, h: 32, draw: car },
-  { id: 'ob-pickup-truck', name: 'Pickup truck', kind: 'objects', w: 62, h: 36, draw: pickup },
+  { id: 'ob-pickup-truck', name: 'Pickup truck', kind: 'objects', w: 68, h: 34, draw: pickup },
   { id: 'ob-sailboat', name: 'Sailboat', kind: 'objects', w: 48, h: 54, draw: sailboat },
   { id: 'ob-hot-air-balloon', name: 'Hot air balloon', kind: 'objects', w: 38, h: 60, draw: balloon },
   { id: 'ob-ufo', name: 'UFO', kind: 'objects', w: 50, h: 38, draw: ufo },

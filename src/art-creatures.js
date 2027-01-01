@@ -34,6 +34,16 @@ const ear = (a, x, y, h, dir, c) => { for (let i = 0; i < h; i++) a.rect(dir > 0
 // a small hand-placed shape: each letter of a row picks a colour from `map`, anything else is clear
 const grid = (a, x, y, rows, map, flip = 0) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (map[ch]) a.put(x + i, y + (flip ? rows.length - 1 - j : j), map[ch]); }));
 const blinks = (f, n = 44, o = 0) => (f + o) % n < 2;
+// a filled shape through corner points
+const poly = (a, pts, c) => {
+  const ys = pts.map((p) => p[1]);
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+    const xs = [];
+    pts.forEach(([x0, y0], i) => { const [x1, y1] = pts[(i + 1) % pts.length], yy = y + 0.01; if ((y0 > yy) !== (y1 > yy)) xs.push(x0 + (x1 - x0) * (yy - y0) / (y1 - y0)); });
+    xs.sort((p, q) => p - q);
+    for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.round(xs[i]); x <= Math.round(xs[i + 1]); x++) a.put(x, y, c);
+  }
+};
 
 // ---------- creatures ----------
 
@@ -440,22 +450,40 @@ function mushroom(t) {
 }
 
 function dragon(t) {
-  const a = new Art(48, 42), f = F(t), G = T('#a8f0b8', '#48c488', '#1f7e5e'), Y = T('#fff8c8', '#f8e490', '#c8b058'), M = T('#ffb0c8', '#f07098', '#b03c68'), up = (f >> 2) % 2, s = (f >> 2) % 8, bl = blinks(f, 48, 16);
-  tube(a, [[12, 33], [6, 34], [3, 31], [3, 28]], G[1], 3); a.rect(2, 25, 3, 3, Y[1]); a.put(3, 24, Y[1]);
-  // small wings, up and down
-  grid(a, 3, up ? 10 : 19, ['...ll......', '..lmml.....', '.lmmmml....', '.lmmdmmll..', 'lmmmdmmmml.', 'lmmdmmmdmml', 'lmdmmmdmmmm', 'ld.mmd.mmmm', 'l...d...mmm', '..........m'], { l: M[0], m: M[1], d: M[2] }, !up);
-  ell(a, 19, 27, 10, 9, G); ell(a, 22, 29, 6, 6, Y); a.rect(18, 26, 8, 1, Y[2]); a.rect(17, 29, 10, 1, Y[2]); a.rect(18, 32, 9, 1, Y[2]);
-  a.rect(13, 34, 7, 3, G[1]); a.rect(13, 34, 7, 1, G[0]); a.rect(24, 34, 7, 3, G[1]); a.rect(24, 36, 7, 1, G[2]); a.put(19, 36, WHITE); a.put(30, 36, WHITE); a.put(28, 36, WHITE);
-  a.rect(27, 24, 4, 3, G[1]); a.rect(27, 24, 4, 1, G[0]); a.put(30, 26, WHITE);
-  ell(a, 26, 12, 8, 7, G); rbox(a, 30, 11, 10, 7, G, 2, 2, 1);
-  a.put(37, 13, G[2]); a.put(35, 13, G[2]); a.rect(31, 16, 6, 1, G[2]); a.put(30, 15, G[2]); a.rect(25, 16, 2, 1, PINK);
-  eye(a, 28, 9, bl);
-  a.outline(INK); floor(a, 38, 5, 36);
-  const SM = T('#f4f4ff', '#c4c8e0', '#8a8eb0');                                 // a puff of smoke leaves the nose
-  if (s === 1) a.rect(41, 11, 2, 2, SM[1]);
-  if (s === 2) { a.rect(42, 8, 3, 3, SM[1]); a.put(42, 8, SM[0]); }
-  if (s === 3) { orb(a, 43, 5, 2, SM); }
-  if (s === 4) { a.rect(42, 1, 3, 2, SM[2]); a.put(45, 3, SM[2]); a.put(41, 3, SM[2]); }
+  const a = new Art(56, 44), f = F(t), G = T('#a8f0b8', '#48c488', '#1f7e5e'), Y = T('#fff8c8', '#f8e490', '#c8b058'), M = T('#ffd08a', '#f58a4a', '#a8442c');
+  const k = [0, 1, 2, 1][Math.floor(f / 3) % 4], p = f % 48, bl = blinks(f, 48, 30), fire = p >= 4 && p < 9 ? (p < 6 ? 1 : 2) : 0;
+  // a bat wing behind the body: an arm to the wrist, three fingers, skin stretched between them
+  const root = [22, 25], W = [
+    { w: [13, 4], f: [[2, 6], [4, 17], [12, 22]], m: [[9, 10], [10, 16]] },
+    { w: [10, 12], f: [[0, 13], [2, 23], [10, 27]], m: [[6, 16], [8, 21]] },
+    { w: [9, 18], f: [[1, 21], [3, 29], [11, 30]], m: [[6, 22], [8, 26]] },
+  ][k];
+  poly(a, [root, W.w, W.f[0], W.m[0], W.f[1], W.m[1], W.f[2]], M[1]);
+  poly(a, [root, W.w, W.f[2]], M[0]);
+  for (const q of W.f) a.line(W.w[0], W.w[1], q[0], q[1], M[2]);
+  tube(a, [root, W.w], G[1], 2); a.rect(W.w[0], W.w[1], 2, 2, G[0]);
+  // the tail, with a leaf at its tip
+  tube(a, [[19, 35], [11, 37], [6, 36]], G[1], 3); a.rect(8, 39, 9, 1, G[2]);
+  grid(a, 0, 32, ['...ll.', '..lmmm', '.lmmmm', 'lmmmmm', '.mmmmd', '..mmdd', '...dd.'], { l: M[0], m: M[1], d: M[2] });
+  a.rect(11, 36, 2, 1, M[1]); a.rect(15, 35, 2, 1, M[1]);                         // two soft bumps along it
+  a.rect(19, 37, 7, 3, G[1]); a.rect(19, 37, 7, 1, G[0]); a.rect(30, 37, 7, 3, G[1]); a.rect(30, 39, 7, 1, G[2]);
+  ell(a, 26, 29, 10, 9, G);
+  ell(a, 29, 31, 6, 7, Y, (x, y) => a.has(x, y)); over(a, 24, 27, 11, 1, Y[2]); over(a, 23, 30, 13, 1, Y[2]); over(a, 23, 33, 13, 1, Y[2]); over(a, 24, 36, 11, 1, Y[2]);
+  a.put(25, 39, WHITE); a.put(23, 39, WHITE); a.put(36, 39, WHITE); a.put(34, 39, WHITE);
+  grid(a, 20, 9, ['.lll..', 'lmddm.', 'lmdddm', '.mmmmm', '..mmmm'], { l: G[0], m: G[1], d: M[1] });   // a rounded ear fin
+  ell(a, 34, 13, 9, 8, G); rbox(a, 37, 12, 10, 8, G, 3, 2, 1);
+  a.rect(34, 24, 5, 3, G[1]); a.rect(34, 24, 5, 1, G[0]); a.put(38, 26, WHITE);   // a small arm
+  a.put(44, 14, G[2]); a.put(42, 14, G[2]); a.rect(32, 17, 2, 1, PINK);
+  if (fire) { a.rect(42, 17, 4, 2, hex('#7a2a34')); a.put(42, 17, WHITE); } else { a.rect(40, 17, 5, 1, G[2]); a.put(39, 16, G[2]); }
+  if (bl) a.rect(35, 12, 3, 1, INK); else { a.rect(35, 9, 3, 4, INK); a.rect(35, 9, 2, 2, WHITE); }
+  const FL = { o: hex('#ff9a2a'), y: hex('#ffe27a'), w: WHITE, r: hex('#e0404a') };
+  if (fire === 1) grid(a, 48, 16, ['.o.', 'oyo', '.o.'], FL);
+  if (fire === 2) grid(a, 48, 15, ['.oo....', 'oyyoo..', 'oywyyor', 'oyyoo..', '.oo....'], FL);
+  a.outline(INK); floor(a, 41, 5, 40);
+  const SM = T('#f4f4ff', '#c4c8e0', '#8a8eb0');                                 // then a puff of smoke
+  if (p >= 9 && p < 12) orb(a, 50, 13, 2, SM);
+  if (p >= 12 && p < 15) { a.rect(50, 7, 3, 2, SM[1]); a.put(53, 9, SM[2]); a.put(49, 10, SM[2]); }
+  if (p >= 15 && p < 18) { a.put(51, 3, SM[2]); a.put(53, 5, SM[2]); }
   return a.px;
 }
 
@@ -495,7 +523,7 @@ function person(a, cx, by, o) {
       a.rect(cx - 5, by - 7, 4, 7 - l, P[1]); a.rect(cx + 1, by - 7, 4, 7 - r, P[2]); a.rect(cx - 5, by - 7, 1, 5 - l, P[0]);
       a.rect(cx - 6, by - 2 - l, 5, 2, shoes); a.rect(cx + 1, by - 2 - r, 5, 2, shoes); a.put(cx - 6, by - 2 - l, STEEL[2]); a.put(cx + 1, by - 2 - r, STEEL[2]);
     }
-    if (!o.Lf) arm(L, -1); if (!o.Rf) arm(R, 1);
+    if (!o.Lf && !o.noArms) arm(L, -1); if (!o.Rf && !o.noArms) arm(R, 1);
     rbox(a, cx - 6, uy - 15, 12, 10, C, 1, 2, 1);
     if (legs >= 0) a.rect(cx - 6, uy - 6, 12, 1, P[2]);
   }
@@ -554,13 +582,25 @@ function typing(t) {
 }
 
 function thinking(t) {
-  const a = new Art(46, 46), f = F(t), s = (f >> 3) % 6, cx = 18, by = 42;
-  person(a, cx, by, { skin: SKIN[2], hair: HAIR.black, style: 3, shirt: CLOTH.yellow, pants: CLOTH.grey, R: [-1, -16], Rf: 1, eyes: s < 4 ? 'up' : 'open', look: 1, mouth: s > 3 ? 'o' : 'flat' });
-  if (s >= 1) a.rect(31, 14, 2, 2, WHITE);
-  if (s >= 2) a.rect(34, 10, 3, 3, WHITE);
-  if (s >= 3) { rbox(a, 32, 1, 13, 8, [WHITE, WHITE, STEEL[0]], 2, 1, 1); }
-  if (s >= 4) { a.rect(37, 3, 3, 3, GOLD[1]); a.put(37, 3, HLT); a.rect(38, 6, 1, 1, STEEL[2]); if (s === 5) { a.put(35, 4, GOLD[0]); a.put(41, 4, GOLD[0]); a.put(38, 2, GOLD[0]); } }   // the idea arrives
-  else if (s === 3) { a.put(36, 5, STEEL[2]); a.put(38, 5, STEEL[2]); a.put(40, 5, STEEL[2]); }
+  const a = new Art(46, 46), f = F(t), s = Math.floor(f / 3) % 8, cx = 18, by = 42, S = SKIN[2], SL = CLOTH.purple, idea = s >= 6;
+  const o = { skin: S, hair: HAIR.black, style: 3, shirt: CLOTH.yellow, pants: CLOTH.grey, eyes: idea ? 'open' : 'up', look: 1, mouth: idea ? 'o' : 'flat' };
+  person(a, cx, by, { ...o, part: 'body', noArms: 1 });
+  // one arm across the body
+  a.rect(cx - 9, by - 14, 3, 6, SL[1]); a.rect(cx - 9, by - 14, 1, 5, SL[0]);
+  a.rect(cx - 9, by - 10, 14, 3, SL[1]); a.rect(cx - 8, by - 10, 13, 1, SL[0]); a.rect(cx - 8, by - 8, 13, 1, SL[2]);
+  a.rect(cx + 5, by - 10, 3, 3, S[1]); a.put(cx + 5, by - 10, S[0]); a.rect(cx + 5, by - 8, 3, 1, S[2]);
+  // the head, its top leaning one pixel
+  const h = new Art(46, 46), top = by - 28; person(h, cx, by, { ...o, part: 'head' });
+  for (let y = 0; y < 46; y++) for (let x = 0; x < 46; x++) { const q = (y * 46 + x) * 4; if (h.px[q + 3]) a.put(x + (y < top + 8 ? 1 : 0), y, [h.px[q], h.px[q + 1], h.px[q + 2]]); }
+  // the other elbow rests on it, the hand at the chin
+  a.rect(cx + 6, by - 14, 3, 3, SL[2]);
+  tube(a, [[cx + 7, by - 12], [cx + 4, by - 15]], SL[1], 3); a.rect(cx + 7, by - 11, 3, 2, SL[2]);
+  a.rect(cx + 2, by - 18, 4, 4, S[0]); a.rect(cx + 3, by - 15, 3, 1, S[1]); a.rect(cx + 1, by - 18, 1, 4, S[2]); a.rect(cx + 2, by - 19, 4, 1, S[2]); a.put(cx + 3, by - 17, S[1]); a.put(cx + 3, by - 16, S[1]);
+  if (s >= 0) a.rect(31, 15, 2, 2, WHITE);
+  if (s >= 1) a.rect(34, 11, 3, 3, WHITE);
+  if (s >= 2) rbox(a, 31, 1, 14, 9, [WHITE, WHITE, STEEL[0]], 2, 1, 1);
+  if (s >= 3 && s < 6) for (let i = 0; i < s - 2; i++) a.rect(34 + i * 3, 5, 2, 2, STEEL[2]);
+  if (idea) { a.rect(36, 3, 4, 4, GOLD[1]); a.rect(36, 3, 2, 2, HLT); a.rect(37, 7, 2, 1, STEEL[2]); if (s === 7) { a.put(34, 4, GOLD[0]); a.put(41, 4, GOLD[0]); a.put(34, 7, GOLD[0]); a.put(41, 7, GOLD[0]); } }   // the idea arrives
   a.outline(INK); floor(a, 43, 7, 30);
   return a.px;
 }
@@ -648,10 +688,37 @@ function presenting(t) {
   return a.px;
 }
 
+// A side view, facing right: contact, passing, contact, passing.
+// A side view, facing right: contact, passing, contact, passing.
+// A side view, facing right: contact, passing, contact, passing.
 function walking(t) {
-  const a = new Art(38, 42), f = F(t), s = (f >> 2) % 4, cx = 18, by = 38, sw = s === 1 ? 1 : s === 3 ? -1 : 0;
-  person(a, cx, by, { skin: SKIN[3], hair: HAIR.blond, style: 4, shirt: CLOTH.white, pants: CLOTH.green, shoes: hex('#e0404a'), legs: s === 1 ? 1 : s === 3 ? 2 : 0, bob: s & 1, L: [-9 - sw, -8 + sw * 2], R: [6 - sw, -8 - sw * 2], eyes: blinks(f, 52, 7) ? 'shut' : 'open' });
-  a.rect(cx - 2, by - 12 - (s & 1), 4, 3, CLOTH.white[2]); a.rect(cx - 1, by - 11 - (s & 1), 2, 1, CLOTH.green[1]);    // a badge on the shirt
+  const a = new Art(38, 42), f = F(t), s = Math.floor(f / 3) % 4, cx = 17, by = 38, bob = s & 1, uy = by - bob, top = uy - 28;
+  const S = SKIN[3], C = CLOTH.white, P = CLOTH.green, CAP = CLOTH.yellow, SH = CLOTH.red, H = HAIR.black;
+  const leg = (pose, near) => {                                                  // 0 forward, 1 back, 2 planted, 3 lifted
+    const c = near ? P[1] : P[2], sh = near ? SH[1] : SH[2];
+    const shoe = (x, y) => { a.rect(x, y, 5, 2, sh); if (near) a.rect(x, y, 4, 1, SH[0]); };
+    if (pose === 0) { tube(a, [[cx - 2, uy - 7], [cx + 2, by - 5]], c, 3); shoe(cx + 2, by - 2); }
+    if (pose === 1) { tube(a, [[cx - 2, uy - 7], [cx - 6, by - 5]], c, 3); a.rect(cx - 7, by - 3, 3, 2, sh); a.rect(cx - 6, by - 2, 4, 2, sh); }
+    if (pose === 2) { a.rect(cx - 2, uy - 7, 3, 6, c); shoe(cx - 2, by - 2); }
+    if (pose === 3) { tube(a, [[cx - 2, uy - 7], [cx + 1, uy - 5]], c, 3); shoe(cx - 1, by - 5); }
+    if (near && pose !== 3) a.rect(cx - 2, uy - 7, 1, 3, P[0]);
+  };
+  const arm = (dx, near) => {
+    const pts = [[cx - 2, uy - 14], [cx - 2 + dx, uy - 9]];
+    tube(a, pts, C[2], 3); if (near) tube(a, pts, C[0], 2);
+    a.rect(cx - 2 + dx, uy - 6, 3, 2, near ? S[1] : S[2]); if (near) a.put(cx - 2 + dx, uy - 6, S[0]);
+  };
+  const sw = [4, 0, -4, 0][s];
+  arm(sw, 0);
+  leg([1, 3, 0, 2][s], 0); leg([0, 2, 1, 3][s], 1);
+  rbox(a, cx - 6, uy - 15, 9, 10, [C[0], C[1], C[2]], 1, 2, 1); a.rect(cx - 6, uy - 6, 9, 1, P[2]);
+  arm(-sw, 1);
+  rbox(a, cx - 8, top, 16, 14, S, 3, 2, 1);
+  over(a, cx - 8, top + 5, 4, 4, H[1]); over(a, cx - 8, top + 9, 2, 1, H[1]); a.rect(cx - 3, top + 7, 2, 3, S[2]); a.put(cx - 3, top + 7, S[1]);   // hair under the cap, an ear
+  over(a, cx - 8, top, 16, 5, CAP[1]); over(a, cx - 8, top, 12, 1, CAP[0]); over(a, cx - 8, top + 1, 3, 2, CAP[0]); over(a, cx - 8, top + 4, 16, 1, CAP[2]); over(a, cx + 5, top, 3, 4, CAP[2]);
+  a.rect(cx + 7, top + 3, 6, 2, CAP[1]); a.rect(cx + 7, top + 3, 6, 1, CAP[0]); a.rect(cx + 8, top + 5, 4, 1, CAP[2]); a.rect(cx - 1, top - 1, 2, 1, CAP[1]);   // the brim out in front, a button on top
+  if (blinks(f, 48, 7)) a.rect(cx + 3, top + 8, 3, 1, INK); else { a.rect(cx + 3, top + 6, 2, 3, INK); a.put(cx + 3, top + 6, WHITE); }
+  a.rect(cx + 8, top + 8, 1, 2, S[1]); a.rect(cx + 4, top + 11, 3, 1, S[2]); a.put(cx + 7, top + 10, S[2]);
   a.outline(INK); floor(a, 39, 8, 28);
   return a.px;
 }
@@ -691,10 +758,10 @@ export const PIECES = [
   { id: 'cr-ghost', name: 'Ghost', kind: 'creatures', w: 36, h: 40, draw: ghost },
   { id: 'cr-skeleton', name: 'Friendly skeleton', kind: 'creatures', w: 36, h: 44, draw: skeleton },
   { id: 'cr-mushroom', name: 'Mushroom walker', kind: 'creatures', w: 38, h: 38, draw: mushroom },
-  { id: 'cr-dragon', name: 'Little dragon', kind: 'creatures', w: 48, h: 42, draw: dragon },
+  { id: 'cr-dragon', name: 'Little dragon', kind: 'creatures', w: 56, h: 44, at: 0.5, draw: dragon },
   { id: 'cr-golem', name: 'Rock golem', kind: 'creatures', w: 42, h: 42, draw: golem },
   { id: 'cr-person-typing', name: 'Typing at a desk', kind: 'people', w: 58, h: 44, draw: typing },
-  { id: 'cr-person-thinking', name: 'Thinking', kind: 'people', w: 46, h: 46, draw: thinking },
+  { id: 'cr-person-thinking', name: 'Thinking', kind: 'people', w: 46, h: 46, at: 1.25, draw: thinking },
   { id: 'cr-person-pointing', name: 'Pointing', kind: 'people', w: 50, h: 42, draw: pointing },
   { id: 'cr-person-celebrating', name: 'Celebrating', kind: 'people', w: 46, h: 52, draw: celebrating },
   { id: 'cr-person-waving', name: 'Waving hello', kind: 'people', w: 44, h: 42, draw: waving },

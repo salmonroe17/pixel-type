@@ -168,14 +168,30 @@ function lightning(t) {
 
 const WATER = T('#bfe6ff', '#5fb0f0', '#2f6fc0');
 function rainSplash(t) {
-  const a = new Art(48, 40), s = step(t, 10), [L, M, D] = WATER, gy = 33;
-  const drops = (list, c) => { for (const [dx, dy] of list) for (const m of dx ? [-1, 1] : [1]) a.rect(24 + m * dx - (m < 0 ? 1 : 0), gy + dy, 2, 2, c); };
-  if (s < 3) { const y = 1 + s * 11; a.rect(24, y, 2, 8, M); a.rect(24, y + 5, 2, 3, L); a.rect(24, y + 7, 2, 1, W); }
-  else if (s === 3) { a.rect(22, gy - 3, 6, 3, W); a.rect(20, gy - 1, 10, 2, L); ell(a, 25, gy + 1, 5, 1, 1, M); }
-  else if (s === 4) { ell(a, 25, gy + 1, 7, 2, 1, L); a.rect(21, gy - 5, 2, 5, L); a.rect(27, gy - 5, 2, 5, L); a.rect(24, gy - 7, 2, 6, W); drops([[6, -7], [9, -3]], W); }
-  else if (s === 5) { ell(a, 25, gy + 1, 11, 3, 1, L); drops([[0, -11], [7, -10], [12, -5], [4, -5]], L); a.rect(24, gy - 11, 2, 2, W); }
-  else if (s === 6) { ell(a, 25, gy + 1, 15, 4, 1, M); ell(a, 25, gy + 1, 6, 1, 1, M); drops([[0, -9], [9, -7], [15, -2]], M); }
-  else if (s === 7) { ell(a, 25, gy + 1, 19, 5, 1, D, (x) => (x + 40 >> 2) % 2 === 0); drops([[17, 0]], D); }
+  const a = new Art(48, 48), s = step(t, 12), [L, M, D] = WATER, cx = 24, gy = 39;
+  const ball = (x, y, r) => { disc(a, x, y, r, D); disc(a, x - 1, y - 1, r - 1, M); if (r > 2) disc(a, x - 1, y - 2, r - 3, L); else a.put(x - 1, y - 1, L); a.put(x - (r > 2 ? 2 : 1), y - (r > 2 ? 3 : 1), W); };
+  const ring = (rx, th, c, c2, keep) => { const ry = Math.max(1, rx >> 2); ell(a, cx, gy + 3, rx, ry, th, c2, keep); ell(a, cx, gy + 2, rx, ry, th, c, keep); };
+  if (s < 3) {                                                       // one fat drop falling
+    const y = [7, 21, 34][s];
+    for (let i = 1; i <= 9; i++) { const hw = Math.max(1, 4 - (i >> 1)); a.rect(cx - hw + 1, y - 3 - i, hw * 2 - 1, 1, M); a.put(cx - hw + 1, y - 3 - i, L); if (hw > 1) a.put(cx + hw - 1, y - 3 - i, D); }
+    ball(cx, y, 4);
+    return a.px;
+  }
+  if (s > 9) return a.px;
+  if (s === 3) { ring(7, 2, L, M); ell(a, cx, gy, 8, 3, 99, M); ell(a, cx - 1, gy - 1, 6, 2, 99, L); a.rect(cx - 4, gy - 3, 6, 1, W); for (const m of [-1, 1]) { a.rect(cx + m * 10 - 1, gy - 3, 2, 2, L); a.rect(cx + m * 12 - 1, gy - 5, 2, 2, W); } return a.px; }
+  const k = s - 3;
+  if (s < 9) ring(5 + k * 4 - (k > 4 ? k - 4 : 0), s < 8 ? 2 : 1, s < 6 ? L : s < 8 ? M : D, s < 6 ? M : D, s === 8 ? (x) => (x + 48 >> 2) % 3 !== 0 : null);
+  else ring(22, 1, D, D, (x) => (x + 48 >> 2) % 3 === 1);
+  if (s > 4 && s < 8) ring(k * 3 - 3, 1, s < 7 ? L : M, M);
+  const V = [[-11, 10], [-6, 14], [0, 17], [6, 14], [11, 10]], at = (i, q) => [R(cx + V[i][0] * (0.55 + 0.45 * q)), R(gy - V[i][1] * q + 3 * q * q)];
+  if (k < 4) V.forEach(([vx], i) => {                                // the crown: five prongs, sinking back
+    const [tx, ty] = at(i, 1), f = [1, 0.6, 0.25][k - 1], bx = R(cx + vx * 0.6), ex = R(bx + (tx - bx) * f), ey = R(gy + (ty - gy) * f);
+    thick(a, [[bx + 1, gy + 1], [ex + 1, ey]], k < 2 ? 3 : 2, i > 2 ? D : M); thick(a, [[bx, gy + 1], [ex, ey]], k < 2 ? 3 : 2, i < 2 ? L : M); if (k < 3) thick(a, [[bx - 1, gy], [ex - 1, ey]], 1, i < 3 ? W : L);
+  });
+  V.forEach((v, i) => {                                              // five thick droplets thrown off it
+    const [x, y] = at(i, k);
+    if (y < gy) ball(x, y, k < 4 || i === 2 ? 2 : 1); else if (at(i, k - 1)[1] < gy) { a.rect(x - 2, gy + 1, 5, 1, W); a.rect(x - 1, gy - 1, 3, 2, L); }
+  });
   return a.px;
 }
 
@@ -237,16 +253,27 @@ function heartBurst(t) {
 }
 
 function confetti(t) {
-  const a = new Art(56, 56), s = step(t, 12), C = [T('#ff7a9a', '#c93a66'), T('#ffd84a', '#c9952a'), T('#5fd0ff', '#2f86c8'), T('#7fe07a', '#3a9a4f'), T('#c79bff', '#7a4fd0')];
-  if (s === 0) { burst(a, 28, 50, 6, 2, 6, W); return a.px; }
-  if (s > 10) return a.px;
-  for (let i = 0; i < 20; i++) {
-    const g = -Math.PI * (0.14 + 0.72 * ((i * 7) % 20) / 19), reach = (20 + 26 * Math.abs(Math.sin(g)) ** 2 + hash(i, 3) * 8) * [1, 0.5, 0.78, 0.62][i % 4], k = s, d = reach * (1 - 0.6 ** k);
-    const x = R(28 + Math.cos(g) * d * 0.95 + (k > 4 ? ((k + i) % 2 ? 1 : -1) : 0)), y = R(50 + Math.sin(g) * d + 0.3 * k * k);
-    if (s > 7 && (i + s) % (11 - s) === 0 || s === 10 && i % 2) continue;
-    const flip = (k + i) % 3, col = C[i % 5];
-    if (flip === 0) { a.rect(x - 1, y, 4, 3, col[0]); a.rect(x - 1, y + 2, 4, 1, col[1]); } else if (flip === 1) { a.rect(x, y - 1, 3, 4, col[1]); a.rect(x, y - 1, 1, 4, col[0]); } else { a.rect(x - 1, y, 4, 1, col[0]); a.rect(x, y + 1, 2, 1, col[1]); }
+  const a = new Art(56, 56), s = step(t, 12), ox = 28, oy = 49;
+  const C = [T('#ff7a9a', '#c93a66'), T('#ffd84a', '#c9952a'), T('#5fd0ff', '#2f86c8'), T('#7fe07a', '#3a9a4f'), T('#c79bff', '#7a4fd0'), T('#ffa04a', '#c9602a')];
+  if (s > 9) return a.px;
+  if (s === 0) { burst(a, ox, oy - 2, 8, 3, 9, C[1][0], 0.5); burst(a, ox, oy - 2, 8, 2, 6, W, 0.5); disc(a, ox, oy - 2, 3, W); return a.px; }
+  // three arcs of a fan: ribbons outside, big squares in the middle, small bits inside
+  const RING = [[6, 1, 0], [7, 0.7, 1], [6, 0.42, 2]];
+  let n = 0;
+  for (const [count, far, kind] of RING) for (let i = 0; i < count; i++, n++) {
+    const g = -Math.PI * (0.09 + 0.82 * (i + (kind === 1 ? 0.5 : kind ? 0.8 : 0.5)) / (count + (kind ? 0.6 : 0))), reach = (24 + 23 * Math.abs(Math.sin(g)) ** 1.5) * far, col = C[(i + kind * 2) % 6];
+    const d = reach * (1 - 0.58 ** s), x = R(ox + Math.cos(g) * d * (1 + s * 0.012)), y = R(oy + Math.sin(g) * d + 0.27 * s * s), tw = (s + i + kind) % 2;
+    if (s === 1) { thick(a, [[R(ox + Math.cos(g) * d * 0.35), R(oy + Math.sin(g) * d * 0.35)], [x, y]], kind === 2 ? 2 : 3, col[0]); continue; }
+    if (s > 6 && hash(n, 7) < (s - 6) * 0.27) continue;              // thinning out as it falls
+    if (kind === 0) {                                                // a ribbon, twisting between two shapes
+      if (tw) { a.rect(x - 3, y - 1, 4, 2, col[0]); a.rect(x, y, 3, 2, col[1]); }
+      else { a.rect(x - 1, y - 3, 2, 4, col[0]); a.rect(x, y, 2, 3, col[1]); }
+    } else if (kind === 1) {
+      if (tw) { a.rect(x - 2, y - 2, 5, 5, col[0]); a.rect(x - 2, y + 2, 5, 1, col[1]); a.rect(x + 2, y - 1, 1, 4, col[1]); }
+      else { a.rect(x - 2, y - 1, 5, 3, col[0]); a.rect(x - 2, y + 1, 5, 1, col[1]); }
+    } else { a.rect(x - 1, y - 1, 3, tw ? 2 : 3, col[0]); a.rect(x - 1, y + (tw ? 0 : 1), 3, 1, col[1]); }
   }
+  if (s === 1) { burst(a, ox, oy - 2, 8, 2, 5, C[1][0], 0.5); disc(a, ox, oy - 2, 2, W); }
   return a.px;
 }
 
@@ -260,13 +287,24 @@ function starTrail(t) {
 }
 
 function magicSwirl(t) {
-  const a = new Art(56, 56), s = step(t, 6), C = T('#ffffff', '#f6b6ff', '#b46bf0', '#6a3fc0');
-  for (let arm = 0; arm < 3; arm++) for (let j = 7; j >= 0; j--) {
-    const g = arm * TAU / 3 + (s * 20 - j * 21) * Math.PI / 180, r = 22 - j * 2.4, x = 28 + R(Math.cos(g) * r), y = 28 + R(Math.sin(g) * r * 0.9);
-    if (j === 0) spark(a, x, y, 3, C[0], C[1]); else if (j < 3) disc(a, x, y, 1, C[1]); else if (j < 5) a.rect(x, y, 2, 2, C[2]); else a.put(x, y, j < 7 ? C[2] : C[3]);
+  const a = new Art(56, 56), s = step(t, 8), C = T('#ffffff', '#f6b6ff', '#b46bf0', '#6a3fc0'), LEN = 2.5, turn = s * TAU / 16;
+  const head = (arm, back = 0) => { const g = turn + arm * Math.PI - back; return [28 + R(Math.cos(g) * 19), 28 + R(Math.sin(g) * 19)]; };
+  // two comet ribbons: four pixels wide at the head, thinning and curling inward along the tail
+  for (let y = 0; y < 56; y++) for (let x = 0; x < 56; x++) for (let arm = 0; arm < 2; arm++) {
+    let b = (turn + arm * Math.PI - Math.atan2(y - 28, x - 28)) % TAU; if (b < 0) b += TAU;
+    if (b > LEN) continue;
+    const q = b / LEN, d = Math.hypot(x - 28, y - 28) - (19 - 8 * q * q), w = 2.6 - 2.2 * q;
+    if (Math.abs(d) > w) continue;
+    a.put(x, y, q > 0.72 ? C[3] : q > 0.3 ? (d < -w + 1.2 && q < 0.6 ? C[3] : C[2]) : d > w - 1.3 ? C[0] : C[1]);
   }
-  spark(a, 28, 28, [1, 2, 3, 2, 1, 0][s], C[0], C[1]);
-  for (const [x, y, ph] of [[8, 8, 1], [48, 12, 3], [46, 47, 5], [9, 44, 4]]) { const k = (s + ph) % 6; if (k < 3) spark(a, x, y, [0, 1, 0][k], C[0], C[2]); }
+  for (let arm = 0; arm < 2; arm++) {
+    const [x, y] = head(arm), big = (s + arm) % 2;
+    disc(a, x, y, 2, C[1]); disc(a, x, y, 1, C[0]);
+    spark(a, x, y, big ? 4 : 3, C[0], C[1]); if (big) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) a.rect(x + dx * 2 - (dx > 0 ? 1 : 0), y + dy * 2 - (dy > 0 ? 1 : 0), dx ? 2 : 1, dy ? 2 : 1, C[0]);
+    const [ox, oy] = [28 + R(Math.cos(turn + arm * Math.PI - 0.5) * 25), 28 + R(Math.sin(turn + arm * Math.PI - 0.5) * 25)];
+    spark(a, ox, oy, big ? 1 : 2, C[0], C[1]);                       // a sparkle shed just behind each head
+  }
+  spark(a, 28, 28, [2, 3, 2, 1][s % 4], C[0], C[1]);
   return a.px;
 }
 
@@ -382,7 +420,7 @@ export const PIECES = [
   { id: 'fx-hit-impact', name: 'Hit impact', kind: 'effects', w: 48, h: 48, at: 0.17, draw: hitImpact },
   { id: 'fx-speed-lines', name: 'Speed lines', kind: 'effects', w: 64, h: 48, draw: speedLines },
   { id: 'fx-lightning', name: 'Lightning strike', kind: 'effects', w: 48, h: 64, at: 0.17, draw: lightning },
-  { id: 'fx-rain-splash', name: 'Rain splash', kind: 'effects', w: 48, h: 40, at: 0.67, draw: rainSplash },
+  { id: 'fx-rain-splash', name: 'Rain splash', kind: 'effects', w: 48, h: 48, at: 0.84, draw: rainSplash },
   { id: 'fx-water-splash', name: 'Water splash', kind: 'effects', w: 56, h: 56, at: 0.5, draw: waterSplash },
   { id: 'fx-bubbles', name: 'Bubbles rising', kind: 'effects', w: 48, h: 56, draw: bubbles },
   { id: 'fx-heart-burst', name: 'Heart burst', kind: 'effects', w: 56, h: 56, at: 0.5, draw: heartBurst },

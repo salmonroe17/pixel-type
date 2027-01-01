@@ -8,11 +8,11 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; }
 const write = (list) => localStorage.setItem(KEY, JSON.stringify(list.sort((a, b) => a.id.localeCompare(b.id))));
 
 let worker;
-const render = (spec, format, only, ui) => new Promise((resolve, reject) => {
+const render = (spec, format, only, ui, set) => new Promise((resolve, reject) => {
   worker ??= new Worker(new URL('/app/web-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.files));
   worker.onerror = () => { worker = null; reject(new Error('the exporter could not start')); };
-  worker.postMessage({ spec, format, only, ui });
+  worker.postMessage({ spec, format, only, ui, set });
 });
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -53,6 +53,15 @@ function download(name, blob) {
 }
 
 async function answer(url, method, body) {
+  if (url.pathname === '/api/export' && body.set) {
+    // The part behind the person and the part in front, zipped together.
+    const name = `${slugOf(body.set.name || body.set.set)}-set`, all = [];
+    for (const [i, part] of ['background', 'foreground'].entries()) {
+      const files = await render(null, body.format, undefined, undefined, { ...body.set, part, green: body.format === 'mp4' && part === 'foreground' });
+      for (const f of files) all.push({ data: f.data, name: body.format === 'png' ? `${name}/${i + 1}-${part}/${f.name}` : `${name}/${i + 1}-${part}.${body.format === 'still' ? 'png' : body.format}` });
+    }
+    return { file: `your downloads as ${download(`${name}.zip`, zip(all))}` };
+  }
   if (url.pathname === '/api/export' && body.ui) {
     const name = slugOf(`${body.ui.name}-${body.ui.look?.theme || 'pixel-ui'}`) || 'pixel-ui';
     const files = await render(null, body.format, undefined, body.ui);

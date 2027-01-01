@@ -2,6 +2,7 @@
 import { renderFrame, renderStill, clipInfo, normalize } from '/src/engine.js';
 import { ffmpegArgs } from '/src/export-args.js';
 import { uiClip } from '/src/ui-export.js';
+import { setClip } from '/src/art-export.js';
 import createCore from '/vendor/ffmpeg/ffmpeg-core.js';
 
 let core;
@@ -11,11 +12,17 @@ async function load() {
   core = await createCore({ mainScriptUrlOrBlob: `${at('ffmpeg-core.js')}#${btoa(JSON.stringify({ wasmURL: at('ffmpeg-core.wasm') }))}` });
 }
 
-self.onmessage = async ({ data: { spec, format, only, ui } }) => {
+self.onmessage = async ({ data: { spec, format, only, ui, set } }) => {
   try {
     if (!core) await load();
     let info, frames, frameAt;
-    if (ui) {
+    if (set) {
+      // One part of a green-screen set.
+      const clip = setClip(set);
+      info = clip.info;
+      frames = format === 'still' ? 1 : info.frames;
+      frameAt = (f) => clip.frame(f);
+    } else if (ui) {
       // One Pixel UI piece. MP4 cannot be see-through, so a see-through piece goes out on green instead.
       const clip = uiClip(format === 'mp4' && (ui.bg || 'transparent') === 'transparent' ? { ...ui, bg: 'green' } : ui);
       info = clip.info;

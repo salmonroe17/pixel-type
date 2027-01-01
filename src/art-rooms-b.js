@@ -745,38 +745,88 @@ function alienPlanet(t) {
   return a.px;
 }
 
+// a canyon run of our own: plank and stone ledges, a rope-rail lift, feathers to collect, a bell arch
 function platformer(t) {
-  const { a, f } = start(t), DK = hex('#142a3a'), D = T('#e8a866', '#b46e3e', '#7c4832'), G = T('#aaf06c', '#58c24c', '#2e8a46'), BK = T('#ffc46a', '#e8883a', '#a8502c'), TE = T('#9af0e8', '#30b0b8', '#1c6e88'), PU = T('#d8b4ff', '#9a68e4', '#5e3aa4');
-  sky(a, [[28, '#56b6f8'], [26, '#78cafa'], [24, '#a2dcfc'], [57, '#cdeefc']]);
-  cloud(a, drift(40, f, 7), 22, 34, hex('#ffffff'), hex('#cfe6fa'), 0); cloud(a, drift(150, f, 7), 38, 26, hex('#ffffff'), hex('#cfe6fa'), 2); cloud(a, drift(250, f, 11), 16, 22, hex('#ffffff'), hex('#cfe6fa'), 1);
-  // far hills: pale domes with one stripe each
-  for (const [x, rx, ry] of [[40, 44, 30], [128, 36, 22], [206, 50, 36]]) { ell(a, x, 108, rx, ry, hex('#a6dcc6')); ell(a, x - 4, 108 - (ry >> 1), rx >> 1, ry >> 2, hex('#b8e6d0')); }
-  for (const [x, rx, ry] of [[86, 30, 16], [170, 34, 18]]) ell(a, x, 108, rx, ry, hex('#86cca6'));
-  // ground: grass over dirt, a pit with water, a raised step on the right
-  const ground = (x, y, w) => { a.rect(x, y, w, H - y, D[1]); a.rect(x + w - 3, y + 5, 3, H - y - 5, D[2]); a.rect(x, y + 5, 1, H - y - 5, D[0]); bricks(a, x, y + 6, w, H - y - 6, D[2], D[0], x + 3, 12, 8, 0.28); a.rect(x, y, w, 5, G[1]); a.rect(x, y, w, 1, G[0]); for (let i = x + 1; i < x + w - 2; i += 4) a.rect(i, y + 5, 2, 1 + ((i >> 2) % 2), G[1]); a.rect(x + w - 3, y + 1, 3, 4, G[2]); a.rect(x, y + 4, w, 1, G[2]); for (let i = x + 1; i < x + w - 2; i += 4) a.rect(i, y + 4, 2, 1, G[1]); };
-  water(a, 92, 122, 34, 13, T('#d8fbff', '#3ab0e8', '#2680c8'), f, 5, 4); a.rect(92, 108, 34, 14, hex('#86cca6')); a.rect(92, 108, 34, 14, hex('#a2dcfc'));
-  for (const [x, rx, ry] of [[86, 30, 16]]) for (let y = 108; y < 122; y++) a.rect(92, y, 26, 1, hex('#86cca6'));
-  a.rect(92, 121, 34, 1, HLT);
-  ground(0, 108, 92); ground(126, 108, 60); ground(186, 90, 54);
-  // floating blocks: bricks and one marked block that bobs
-  const block = (x, y, C, mark) => { a.rect(x, y, 12, 12, C[1]); a.rect(x, y, 12, 1, C[0]); a.rect(x, y, 1, 12, C[0]); a.rect(x + 11, y, 1, 12, C[2]); a.rect(x, y + 11, 12, 1, C[2]); if (mark) { poly(a, [[x + 6, y + 2], [x + 9, y + 6], [x + 6, y + 10], [x + 3, y + 6]], HLT); a.rect(x + 5, y + 5, 2, 2, C[1]); } else { a.rect(x + 1, y + 5, 10, 1, C[2]); a.rect(x + 5, y + 1, 1, 4, C[2]); a.rect(x + 8, y + 6, 1, 5, C[2]); a.rect(x + 2, y + 6, 1, 5, C[2]); } };
-  const bob = [0, -1, -2, -1][(f >> 2) % 4] * (f % 48 < 16 ? 1 : 0);
-  for (const x of [30, 42, 66]) block(x, 70, BK); block(54, 70 + bob, T('#fff0a0', '#ffc83a', '#c8862a'), 1);
-  for (const x of [130, 142, 154]) block(x, 56, T('#f4f8ff', '#c8d8f0', '#98acd4'));
-  // pipes of our own: banded, bolted, with a grille on top
-  const pipe = (x, y, w, base, C) => { a.rect(x, y, w, base - y, C[1]); a.rect(x, y, 3, base - y, C[0]); a.rect(x + w - 4, y, 4, base - y, C[2]); a.rect(x - 2, y + 4, w + 4, 5, C[1]); a.rect(x - 2, y + 4, w + 4, 1, C[0]); a.rect(x + w - 2, y + 5, 4, 4, C[2]); a.rect(x - 2, y + 8, w + 4, 1, C[2]); for (let i = x; i < x + w; i += 4) a.put(i, y + 6, DK); a.rect(x, y, w, 2, DK); for (let i = x + 1; i < x + w; i += 3) a.put(i, y, C[0]); a.rect(x - 1, base - 3, w + 2, 3, C[2]); a.rect(x - 1, base - 3, 3, 1, C[1]); };
-  poly(a, [[214, 90], [226, 95], [206, 95], [196, 90]], G[2]); pipe(196, 64, 18, 90, TE);
-  poly(a, [[160, 108], [170, 113], [152, 113], [144, 108]], G[2]); pipe(144, 92, 16, 108, PU);
-  const bub = (f >> 2) % 8; if (bub < 5) { a.rect(203 + (bub % 2), 60 - bub * 4, 2, 2, HLT); a.put(206, 57 - bub * 3, TE[0]); }
-  // gems turn in three held widths; a pennant at the end of the level
-  for (const [x, y, k] of [[36, 56, 0], [60, 52, 1], [136, 42, 2], [148, 40, 3], [160, 42, 4], [108, 84, 2]]) { const w = [2, 1, 0, 1][((f >> 2) + k) % 4]; for (let j = -3; j <= 3; j++) { const hw = Math.min(w, 3 - Math.abs(j)); a.rect(x - hw, y + j, hw * 2 + 1, 1, hw === w && w ? hex('#ff6ab0') : hex('#ff9ad0')); } a.put(x, y - 2, HLT); if (w === 2) a.put(x + 1, y + 1, hex('#c8388a')); }
-  a.rect(228, 52, 1, 38, HLT); a.rect(229, 52, 1, 38, hex('#98acd4')); a.rect(226, 88, 5, 2, hex('#98acd4')); disc(a, 228, 51, 1, BK[0]);
-  const fw = (f >> 2) % 3; poly(a, [[227, 54], [227, 64], [214, 59 + [0, 1, -1][fw]]], hex('#ff5d7a')); a.rect(222, 59, 5, 1, hex('#ffd0da'));
-  // a spring pad, bushes and a flower
-  a.rect(74, 104, 10, 2, hex('#ff5d7a')); a.rect(74, 104, 10, 1, hex('#ffd0da')); a.rect(77, 106, 4, 2, hex('#98acd4'));
-  orbc(a, 16, 105, 5, G); orbc(a, 24, 106, 4, G); orbc(a, 176, 105, 4, G); a.rect(50, 104, 1, 4, G[2]); a.rect(49, 102, 3, 2, hex('#ffe066')); a.put(50, 101, HLT);
-  // foreground: a dark band of soil and bushes in the corners
-  a.rect(0, 129, 92, 6, DK); a.rect(126, 129, 114, 6, DK); disc(a, 6, 128, 10, DK); disc(a, 20, 132, 8, DK); disc(a, 234, 128, 10, DK); disc(a, 218, 133, 8, DK);
+  const { a, f } = start(t), DK = hex('#1a2038'), DK2 = hex('#2c3a52');
+  const S = T('#d6d8e4', '#9498b4', '#5e6088'), WD = T('#f0c078', '#b87a42', '#744a30'), G = T('#b8ee70', '#5cba4c', '#2f7e48');
+  const C = T('#f4bc84', '#d48c5c', '#a4604c'), M2 = T('#f6d4ac', '#e6b490', '#cc9880'), WT = T('#e2fcff', '#3cb8cc', '#2088ac'), ROPE = hex('#5a3828');
+  sky(a, [[26, '#48a8e8'], [24, '#70c0f0'], [22, '#a0d8f4'], [63, '#d4ecf0']]);
+  cloud(a, drift(50, f, 7), 20, 34, hex('#ffffff'), hex('#cfe6fa'), 0); cloud(a, drift(170, f, 7), 34, 26, hex('#ffffff'), hex('#cfe6fa'), 2); cloud(a, drift(262, f, 11), 14, 22, hex('#ffffff'), hex('#cfe6fa'), 1);
+  // far cliffs: pale flat-topped mesas
+  const mesa = (pts, c, lit) => { poly(a, pts, c); if (lit) for (let i = 0; i + 1 < pts.length - 2; i++) if (pts[i][1] === pts[i + 1][1]) a.rect(pts[i][0], pts[i][1], pts[i + 1][0] - pts[i][0] + 1, 1, lit); };
+  mesa([[28, 120], [34, 66], [40, 62], [74, 62], [78, 70], [92, 72], [98, 120]], hex('#e4d0cc'));
+  mesa([[84, 120], [90, 80], [96, 76], [128, 76], [132, 84], [150, 86], [154, 120]], hex('#ead8d0'));
+  mesa([[140, 120], [146, 58], [150, 54], [178, 54], [182, 62], [204, 64], [208, 120]], hex('#e4d0cc'));
+  for (const [x, y, w] of [[42, 74, 20], [150, 68, 18], [100, 90, 16], [160, 84, 26], [50, 92, 30]]) a.rect(x, y, w, 1, hex('#d8c0c0'));
+  birds(a, f, 30, hex('#3a5a8a'), 2, 2, 90);
+  // middle cliffs: a mesa with a waterfall, and the canyon walls left and right
+  mesa([[112, 121], [118, 70], [124, 66], [196, 66], [200, 121]], M2[1], M2[0]);
+  a.rect(184, 67, 14, 54, M2[2]); for (const [x, y, w] of [[126, 78, 22], [140, 92, 30], [122, 106, 18], [160, 100, 12]]) a.rect(x, y, w, 1, M2[2]);
+  a.rect(173, 64, 12, 2, WT[1]); a.rect(173, 64, 12, 1, WT[0]);
+  a.rect(174, 66, 8, 56, hex('#8adcec')); a.rect(174, 66, 2, 56, hex('#ffffff')); a.rect(180, 66, 2, 56, WT[1]);
+  for (let y = 67 + ((f >> 1) % 6); y < 120; y += 6) { a.rect(177, y, 1, 3, hex('#ffffff')); a.rect(179, y + 3, 1, 2, WT[0]); }
+  mesa([[0, 121], [0, 44], [16, 44], [22, 56], [36, 58], [42, 74], [52, 78], [58, 121]], C[1], C[0]);
+  a.rect(0, 45, 2, 76, C[0]); for (const [x, y, w] of [[4, 62, 14], [10, 76, 24], [2, 90, 18], [30, 96, 20]]) a.rect(x, y, w, 1, C[2]);
+  mesa([[240, 121], [240, 30], [222, 30], [216, 42], [204, 44], [198, 58], [194, 121]], C[1], C[0]);
+  poly(a, [[240, 121], [240, 31], [232, 31], [228, 46], [226, 121]], C[2]);
+  for (const [x, y, w] of [[206, 54, 16], [200, 84, 22], [210, 102, 14]]) a.rect(x, y, w, 1, C[2]);
+  // the river, with foam where the fall lands
+  water(a, 0, 121, W, 14, WT, f, 3, 3); a.rect(0, 121, W, 1, WT[0]);
+  const fm = (f >> 2) % 3; a.rect(170 - fm, 119, 16 + fm * 2, 2, hex('#ffffff')); a.rect(168 + fm * 2, 121, 5, 1, hex('#ffffff')); a.rect(183 - fm, 122, 6, 1, hex('#ffffff'));
+  // a ledge: planks or moss on stone, light top band, shadowed underside; floating ones taper below
+  const ledge = (x, y, w, h, top, float) => {
+    for (let j = 0; j < h; j++) { const q = float ? Math.max(0, j - (h - 4)) * 3 + (j > 1 ? 1 : 0) : 0, ww = w - q * 2; if (ww < 2) break; a.rect(x + q, y + 3 + j, ww, 1, float && j >= h - 2 ? S[2] : S[1]); a.put(x + q, y + 3 + j, S[0]); a.rect(x + q + ww - 3, y + 3 + j, 3, 1, S[2]); }
+    a.rect(x + 1, y + 3, w - 2, 1, S[2]);
+    a.rect(x + 5, y + 7, 7, 1, S[2]); a.rect(x + 11, y + 5, 1, 2, S[2]); a.rect(x + w - 15, y + 6, 6, 1, S[0]); if (h > 12) { a.rect(x + 8, y + 14, 10, 1, S[2]); a.rect(x + 17, y + 14, 1, 4, S[2]); a.rect(x + w - 18, y + 20, 8, 1, S[2]); a.rect(x + 3, y + 24, 6, 1, S[0]); }
+    if (top === 'wood') { a.rect(x - 1, y, w + 2, 3, WD[1]); a.rect(x - 1, y, w + 2, 1, WD[0]); a.rect(x - 1, y + 2, w + 2, 1, WD[2]); for (let i = x + 6; i < x + w; i += 8) a.rect(i, y, 1, 3, WD[2]); a.rect(x + w - 1, y + 1, 2, 2, WD[2]); }
+    else { a.rect(x - 1, y, w + 2, 3, G[1]); a.rect(x - 1, y, w + 2, 1, G[0]); a.rect(x + w - 3, y + 1, 4, 2, G[2]); for (let i = x + 1; i < x + w - 1; i += 5) a.rect(i, y + 3, 2, 1 + (i % 3), G[1]); a.rect(x + 2, y + 3, 1, 6, G[2]); a.rect(x + w - 7, y + 3, 1, 5, G[2]); }
+  };
+  ledge(0, 104, 54, 40, 'moss'); ledge(198, 66, 42, 80, 'moss');
+  ledge(64, 88, 36, 10, 'wood', 1); ledge(136, 78, 34, 11, 'moss', 1); ledge(100, 108, 28, 7, 'wood', 1);
+  // wooden spikes on the low slab
+  for (let x = 103; x < 124; x += 5) { poly(a, [[x, 107], [x + 2, 100], [x + 4, 107]], WD[1]); a.line(x, 107, x + 2, 100, WD[0]); a.line(x + 3, 103, x + 4, 107, WD[2]); a.put(x + 2, 100, HLT); }
+  // a rope ladder under the plank ledge
+  a.rect(59, 86, 1, 22, ROPE); a.rect(64, 86, 1, 22, ROPE); for (let y = 89; y < 108; y += 4) a.rect(60, y, 4, 1, WD[0]); a.rect(58, 86, 8, 2, WD[2]);
+  // the lift: a plank hung from a pulley that shifts along a rope rail in held steps
+  a.rect(96, 66, 2, 22, WD[1]); a.rect(96, 66, 1, 22, WD[0]); a.rect(95, 65, 4, 2, WD[2]); a.rect(138, 56, 2, 22, WD[1]); a.rect(138, 56, 1, 22, WD[0]); a.rect(137, 55, 4, 2, WD[2]);
+  a.line(97, 66, 138, 56, ROPE);
+  const st = [0, 1, 2, 3, 3, 2, 1, 0][Math.floor(f / 5) % 8], cx = 107 + st * 7, ry = 66 - Math.round(((cx - 97) * 10) / 41);
+  a.rect(cx - 1, ry - 1, 3, 3, S[2]); a.put(cx, ry, S[0]); a.line(cx, ry + 2, cx - 7, ry + 11, ROPE); a.line(cx, ry + 2, cx + 7, ry + 11, ROPE);
+  a.rect(cx - 9, ry + 11, 19, 3, WD[1]); a.rect(cx - 9, ry + 11, 19, 1, WD[0]); a.rect(cx - 9, ry + 13, 19, 1, WD[2]); a.rect(cx - 3, ry + 11, 1, 3, WD[2]); a.rect(cx + 4, ry + 11, 1, 3, WD[2]);
+  // a rope bridge to the goal ledge; it sags one pixel more now and then
+  const sag = (f >> 3) % 4 === 1 ? 4 : 3;
+  for (let i = 0; i <= 29; i++) { const x = 170 + i, y = 78 - Math.round((i * 12) / 29) + Math.round(sag * Math.sin((Math.PI * i) / 29)); a.rect(x, y, 1, 2, i % 3 === 2 ? WD[2] : WD[1]); if (i % 3 !== 2) a.put(x, y, WD[0]); a.put(x, y - 6, ROPE); if (i % 6 === 3) a.rect(x, y - 5, 1, 5, ROPE); }
+  a.rect(169, 70, 2, 8, WD[1]); a.rect(169, 70, 1, 8, WD[0]); a.rect(199, 58, 2, 8, WD[1]); a.rect(199, 58, 1, 8, WD[0]);
+  // the goal: a stone arch with a bell that swings
+  a.rect(211, 42, 6, 24, S[1]); a.rect(211, 42, 1, 24, S[0]); a.rect(215, 42, 2, 24, S[2]); a.rect(229, 42, 6, 24, S[1]); a.rect(229, 42, 1, 24, S[0]); a.rect(233, 42, 2, 24, S[2]);
+  a.rect(209, 36, 28, 7, S[1]); a.rect(211, 34, 24, 2, S[1]); a.rect(211, 34, 24, 1, S[0]); a.rect(209, 36, 2, 1, S[0]); a.rect(209, 36, 1, 7, S[0]); a.rect(235, 37, 2, 6, S[2]); a.rect(217, 42, 12, 1, S[2]);
+  a.rect(217, 43, 1, 2, S[1]); a.rect(228, 43, 1, 2, S[2]); a.rect(221, 35, 4, 5, S[0]); a.rect(224, 36, 1, 4, S[2]); a.rect(210, 62, 8, 4, S[1]); a.rect(210, 62, 8, 1, S[0]); a.rect(228, 62, 8, 4, S[1]); a.rect(228, 62, 8, 1, S[0]); a.rect(234, 63, 2, 3, S[2]);
+  a.rect(212, 50, 3, 1, S[2]); a.rect(230, 54, 3, 1, S[2]); a.rect(209, 35, 3, 2, G[1]); a.rect(209, 37, 1, 3, G[1]); a.rect(231, 33, 5, 2, G[1]); a.rect(231, 33, 5, 1, G[0]);
+  const sw = [0, 1, 0, -1][(f >> 2) % 4], bx = 223 + sw;
+  a.rect(222, 43, 2, 2, ROPE); a.rect(bx - 2, 46, 5, 4, hex('#e0a92e')); a.rect(bx - 1, 45, 3, 1, hex('#e0a92e')); a.rect(bx - 3, 50, 7, 1, hex('#e0a92e')); a.rect(bx - 2, 46, 1, 4, hex('#ffe27a')); a.put(bx - 1, 45, hex('#ffe27a')); a.rect(bx + 2, 46, 1, 4, hex('#9a6a14')); a.put(bx - sw, 51, hex('#9a6a14')); a.put(bx - 3, 50, hex('#ffe27a'));
+  if (sw) { a.put(bx + sw * 5, 46, HLT); a.put(bx + sw * 6, 44, HLT); a.put(bx + sw * 6, 48, HLT); }
+  // a beetle on patrol: round shell, two legs that swap
+  const bs = Math.floor(f / 3) % 20, bp = bs < 10 ? bs : 19 - bs, dir = bs < 10 ? 1 : -1, ex = 142 + bp * 2, BE = T('#c4b0ff', '#7e5ee4', '#4a3498');
+  orbc(a, ex, 73, 4, BE); a.rect(ex - 4, 76, 9, 2, BE[2]); a.rect(ex, 69, 1, 7, BE[2]); a.put(ex - 2, 71, HLT);
+  a.rect(ex + dir * 4, 74, 2, 3, DK); a.put(ex + dir * 5, 74, HLT); a.put(ex + dir * 5, 72, DK); a.put(ex + dir * 6, 71, DK);
+  const lg = bs % 2; a.put(ex - 3 + lg, 78, DK); a.put(ex + lg, 78, DK); a.put(ex + 3 - lg, 78, DK);
+  // feathers to collect: each bobs on its own beat, with a glint
+  const FE = T('#ffffff', '#fff08a', '#ff9e4a');
+  [[26, 92], [80, 74], [114, 94], [154, 60], [186, 52]].forEach(([x, y0], k) => { const y = y0 + [0, -1, -2, -1][((f >> 2) + k) % 4];
+    for (const [dx, dy, w] of [[1, -4, 2], [0, -3, 3], [-1, -2, 4], [-1, -1, 3], [-2, 0, 4], [-2, 1, 3], [-2, 2, 2]]) a.rect(x + dx, y + dy, w, 1, FE[1]);
+    a.put(x + 1, y - 4, FE[0]); a.put(x, y - 3, FE[0]); a.put(x - 1, y - 2, FE[0]); a.put(x - 1, y - 1, FE[0]); a.put(x + 2, y - 2, FE[2]); a.put(x + 1, y, FE[2]); a.put(x, y + 1, FE[2]); a.put(x - 1, y + 2, FE[2]); a.put(x - 3, y + 3, FE[2]); a.put(x - 4, y + 4, FE[2]);
+    if (((f >> 2) + k * 2) % 6 === 0) star(a, x + 4, y - 5, hex('#ffffff'), FE[1]); });
+  // a way-marker and ferns on the start ledge
+  a.rect(12, 94, 2, 10, WD[2]); a.rect(8, 93, 11, 4, WD[1]); a.rect(8, 93, 11, 1, WD[0]); a.rect(19, 94, 1, 2, WD[1]); a.rect(20, 95, 1, 1, WD[1]); a.rect(10, 95, 5, 1, WD[2]);
+  for (const x of [36, 44]) { a.rect(x, 100, 1, 4, G[2]); a.rect(x - 2, 101, 2, 1, G[1]); a.rect(x + 1, 100, 2, 1, G[0]); a.put(x - 3, 102, G[1]); a.put(x + 3, 101, G[0]); }
+  // foreground: dark rock and leaves in the corners
+  poly(a, [[0, 118], [14, 116], [26, 122], [34, 135], [0, 135]], DK); a.line(0, 118, 14, 116, DK2); a.line(14, 116, 26, 122, DK2);
+  poly(a, [[240, 112], [228, 112], [218, 120], [208, 135], [240, 135]], DK); a.line(228, 112, 239, 112, DK2); a.line(218, 120, 228, 112, DK2);
+  const leaf = (x, y, len, lean) => { poly(a, [[x, y], [x + 3 + lean, y + (len >> 1)], [x + lean * 2, y + len], [x - 3 + lean, y + (len >> 1)]], DK); a.put(x + lean - 1, y + (len >> 1) - 1, DK2); };
+  for (const [x, y, w] of [[0, 0, 34], [0, 3, 24], [0, 6, 12]]) a.rect(x, y, w, 3, DK);
+  for (const [x, y, len, lean] of [[4, 7, 14, 1], [13, 5, 11, 0], [21, 4, 12, 1], [29, 2, 8, 1], [36, 0, 6, 1]]) leaf(x, y, len, lean);
+  for (const [x, y, w] of [[212, 0, 28], [224, 3, 16]]) a.rect(x, y, w, 3, DK);
+  for (const [x, y, len, lean] of [[214, 1, 8, -1], [222, 3, 11, -1], [231, 5, 12, 0], [238, 4, 14, -1]]) leaf(x, y, len, lean);
   return a.px;
 }
 

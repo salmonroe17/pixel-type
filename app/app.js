@@ -5,6 +5,7 @@ import { drawShot, CINE_W, CINE_H, CINE_FPS, CINE_DEFAULTS, CINE_MOODS } from '/
 import { drawRain, RAIN_DEFAULTS, RAIN_GRADES } from '/src/cinema-rain.js';
 import { ICON_TOPICS, iconTopic } from '/src/icon-topics.js';
 import { ART, ART_FPS } from '/src/art.js';
+import { PARTS, SETS, stack } from '/src/art-parts.js';
 import { UI_NAV, UI_PAGES, UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, uiIcons, UI_DISPLAY_FONTS, UI_HEAD_FONTS, UI_BORDERS, UI_SHADOWS } from '/src/ui.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
@@ -760,7 +761,9 @@ $('detail-scatter').onclick = () => {
 
 // ---------- Pixel Illustration: a wall of every scene, sky, effect, film backdrop, character and face ----------
 
-const ART_KINDS = [['rooms', 'Rooms'], ['worlds', 'Worlds'], ['objects', 'Objects'], ['creatures', 'Creatures'], ['nature', 'Nature'], ['water', 'Water'], ['space', 'Space'], ['city', 'City'], ['castles', 'Castles'], ['skies', 'Skies'], ['effects', 'Effects'], ['cinema', 'Cinema'], ['people', 'People'], ['faces', 'Faces']];
+const ART_KINDS = [['rooms', 'Rooms'], ['worlds', 'Worlds'], ['sets', 'Sets'], ['objects', 'Objects'], ['creatures', 'Creatures'], ['nature', 'Nature'], ['water', 'Water'], ['space', 'Space'], ['city', 'City'], ['castles', 'Castles'], ['skies', 'Skies'], ['effects', 'Effects'], ['cinema', 'Cinema'], ['people', 'People'], ['faces', 'Faces'], ['pieces', 'Pieces']];
+// A piece's still: the first moment it has something to show (a sign that blinks starts dark).
+const pieceAt = (p) => [0, 0.5, 1, 2, 4].find((t) => p.draw(t).some((v, i) => i % 4 === 3 && v)) || 0;
 const artKindName = (id) => ART_KINDS.find(([k]) => k === id)[1];
 // Scenes hearted before Pixel Illustration had its own Saved come along.
 const artKeep = keeper('pixel-type-art-saved', favs.filter((f) => f.scenery).map((f) => f.key));
@@ -792,6 +795,14 @@ function engineArt(key, name, kind, extra, h, use, entrance = false) {
 const ownArt = (key, name, kind, w, h, fps, frame, more = {}) => { const it = { key, name, kind, w, h, fps, frame, still: () => frame(more.at || 0), detail: () => it, ...more }; return it; };
 const openShotWith = (id, set) => () => { const shot = CINE_SHOTS.find((x) => x.id === id); Object.assign(shot.set, set); localStorage.setItem(shot.key, JSON.stringify(shot.set)); showCineTab('gallery'); showView('cinema'); openCine(shot); };
 const artItems = () => [
+  // A small piece sits in the middle of an 80 by 60 frame, so a duck is not drawn as large as a barn.
+  ...PARTS.map((p) => {
+    const at = pieceAt(p), W = Math.max(80, p.w), H = Math.max(60, p.h), ox = (W - p.w) >> 1, oy = (H - p.h) >> 1;
+    const frame = (f) => { const px = p.draw(at + f / ART_FPS); if (W === p.w && H === p.h) return px; const out = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < p.h; y++) out.set(px.subarray(y * p.w * 4, (y + 1) * p.w * 4), ((y + oy) * W + ox) * 4); return out; };
+    return ownArt(`part:${p.id}`, p.name, 'pieces', W, H, ART_FPS, frame);
+  }),
+  // The green-screen sets, each stacked from its pieces.
+  ...SETS.map((s) => ownArt(`set:${s.id}`, s.name, 'sets', s.w, s.h, ART_FPS, (f) => stack(s, f / ART_FPS), { set: s.id })),
   ...ART.map((p) => ownArt(`art:${p.id}`, p.name, p.kind, p.w, p.h, ART_FPS, (f) => p.draw((p.at || 0) + f / ART_FPS))),
   ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => engineArt(`scene:${x.id}`, x.name, sceneKind(x.id), { scenery: x.id, sky: artSky(x.id) }, 135,
     { label: 'Use in Pixel Type', go: useInType(() => { state.scenery = x.id; if (state.sky === 'none') state.sky = artSky(x.id); state.sceneIn = artIn; }, 'scene') }, true)),
@@ -820,7 +831,7 @@ function artCard(item) {
 }
 function filterArt() {
   let shown = 0;
-  for (const it of artList) { it.card.hidden = (artFilter !== 'all' && it.kind !== artFilter) || (artTabNow === 'saved' && !artKeep.has(it.key)); if (!it.card.hidden) shown++; }
+  for (const it of artList) { it.card.hidden = (artFilter === 'all' ? it.kind === 'pieces' && artTabNow !== 'saved' : it.kind !== artFilter) || (artTabNow === 'saved' && !artKeep.has(it.key)); if (!it.card.hidden) shown++; }
   $('art-none').hidden = shown > 0;
 }
 function buildArt() {
@@ -830,12 +841,14 @@ function buildArt() {
   const rand = seeded(20270101);
   for (let i = artList.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [artList[i], artList[j]] = [artList[j], artList[i]]; }
   $('art-grid').replaceChildren(...artList.map(artCard));
-  segmented($('art-filters'), [['all', `All ${artList.length}`], ...ART_KINDS.map(([id, label]) => [id, `${label} ${artList.filter((x) => x.kind === id).length}`])], () => artFilter, (v) => { artFilter = v; filterArt(); document.querySelector('[data-view="illustrations"]').scrollTop = 0; for (const r of refreshers) r(); });
+  segmented($('art-filters'), [['all', `All ${artList.filter((x) => x.kind !== 'pieces').length}`], ...ART_KINDS.map(([id, label]) => [id, `${label} ${artList.filter((x) => x.kind === id).length}`])], () => artFilter, (v) => { artFilter = v; filterArt(); document.querySelector('[data-view="illustrations"]').scrollTop = 0; for (const r of refreshers) r(); });
   filterArt();
+  buildArtHero();
   for (const r of refreshers) r();
 }
 function showArtTab(tab) {
   artTabNow = tab;
+  $('art-hero').hidden = tab !== 'gallery' || !artHeroList.length;
   closeArt();
   for (const b of $('art-views').children) b.setAttribute('aria-current', String(b.dataset.tab === tab));
   if (artBuilt) filterArt();
@@ -849,18 +862,56 @@ function openArt(item) {
   $('art-scene').hidden = !!item.person || item.face != null; $('art-chars').hidden = !item.person; $('art-talk').hidden = item.face == null;
   $('art-in-row').hidden = !item.entrance;
   $('art-use').hidden = !item.use;
-  $('art-scene').classList.toggle('alone', !item.use && !item.entrance); $('art-scene').lastElementChild.hidden = !item.use && !item.entrance;
+  $('art-set-out').hidden = !item.set; $('art-set-status').hidden = true;
+  { const bare = !item.use && !item.entrance && !item.set; $('art-scene').classList.toggle('alone', bare); $('art-scene').lastElementChild.hidden = bare; }
   if (item.use) $('art-use-label').textContent = item.use.label;
   if (item.person) pickPerson(item.person);
   if (item.face != null) { talk.who = item.face; talk.t0 = performance.now(); }
   peopleShown = -1;
   for (const r of refreshers) r();
 }
+// A set goes out as two clips in one folder: what is behind the person and what is in front.
+async function exportSetNow() {
+  const b = $('art-set-out'), status = $('art-set-status'), it = artOpen;
+  b.disabled = true; status.hidden = false; status.className = 'status'; status.textContent = 'Rendering…';
+  try {
+    const res = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ set: { set: it.set, name: it.name, scale: 8 }, format: 'mov' }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    status.textContent = `Saved to ${data.file}`;
+  } catch (e) { status.className = 'status error'; status.textContent = `Export failed: ${e.message}`; }
+  b.disabled = false;
+}
 function closeArt() {
   artOpen = null;
   $('art-detail').hidden = true; $('art-browse').hidden = false;
 }
+// The carousel on Pixel Illustration's first page: the worlds, one large in the middle and playing,
+// its neighbours smaller at the sides. It moves on by itself unless the pointer is on it.
+let artHeroList = [], artHeroAt = 0, artHeroShown = -1, artHeroNext = 0, artHeroHeld = false;
+function drawArtHero() {
+  const n = artHeroList.length, at = (d) => artHeroList[(artHeroAt + d + n) % n];
+  for (const [id, d] of [['art-hero-a', -1], ['art-hero-c', 1]]) { const it = at(d); draw($(id), it.still(), it.w, it.h); }
+  $('art-hero-name').textContent = at(0).name; artHeroShown = -1; artHeroNext = performance.now() + 7000;
+}
+const artHeroStep = (d) => { artHeroAt = (artHeroAt + d + artHeroList.length) % artHeroList.length; drawArtHero(); };
+function buildArtHero() {
+  artHeroList = artList.filter((it) => it.kind === 'worlds');
+  $('art-hero').hidden = !artHeroList.length;
+  if (!artHeroList.length) return;
+  $('art-hero-prev').onclick = () => artHeroStep(-1); $('art-hero-next').onclick = () => artHeroStep(1);
+  $('art-hero-a').onclick = () => artHeroStep(-1); $('art-hero-c').onclick = () => artHeroStep(1);
+  $('art-hero-main').onclick = () => openArt(artHeroList[artHeroAt]);
+  $('art-hero').onkeydown = (e) => { if (e.key === 'ArrowLeft') artHeroStep(-1); if (e.key === 'ArrowRight') artHeroStep(1); if (e.key === 'Enter') openArt(artHeroList[artHeroAt]); };
+  $('art-hero').onpointerenter = () => { artHeroHeld = true; }; $('art-hero').onpointerleave = () => { artHeroHeld = false; artHeroNext = performance.now() + 4000; };
+  drawArtHero();
+}
 function artStep(now) {
+  if (!artOpen && artHeroList.length && artTabNow === 'gallery') {
+    if (!artHeroHeld && now > artHeroNext) artHeroStep(1);
+    const it = artHeroList[artHeroAt], f = Math.floor((now / 1000) * it.fps);
+    if (f !== artHeroShown) { artHeroShown = f; draw($('art-hero-b'), it.frame(f), it.w, it.h); }
+  }
   if (artOpen) {
     if (artOpen.person || artOpen.face != null) { peopleStep(now); return; }
     const d = artOpen.detail(), f = Math.floor((now / 1000) * artOpen.fps);
@@ -876,6 +927,7 @@ function buildArtFilters() {
   dropdown($('art-in'), () => SCENE_INS, () => artIn, (v) => { artIn = v; localStorage.setItem('pixel-type-art-in', v); artShown = -1; for (const r of refreshers) r(); });
   $('art-back').onclick = closeArt;
   $('art-use').onclick = () => artOpen.use.go();
+  $('art-set-out').onclick = exportSetNow;
   for (const b of $('art-views').children) b.onclick = () => showArtTab(b.dataset.tab);
   $('foot-art').onclick = () => { showArtTab('gallery'); showView('illustrations'); };
   $('scenes-all').onclick = () => { showArtTab('gallery'); showView('illustrations'); };

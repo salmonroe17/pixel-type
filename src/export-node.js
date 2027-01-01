@@ -1,10 +1,11 @@
 // Renders a clip with the engine and hands the frames to ffmpeg.
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderFrame, renderStill, clipInfo, normalize, visibleLayers, LAYERS } from './engine.js';
 import { FORMATS, ffmpegArgs, slugOf } from './export-args.js';
 import { uiClip } from './ui-export.js';
+import { setClip, SET_PARTS } from './art-export.js';
 
 // Pipes frames into ffmpeg and gives back the file (or, for PNG frames, the folder) it wrote.
 async function pipeFrames(info, format, outDir, base, frames, frameAt) {
@@ -45,6 +46,23 @@ export async function exportUi(spec, format = 'mov', outDir = 'exports') {
   const frames = format === 'still' ? 1 : clip.info.frames;
   const file = await pipeFrames(clip.info, format, outDir, `${clip.slug}-${stamp}`, frames, (f) => clip.frame(format === 'still' ? clip.still : f));
   return { file, frames, seconds: format === 'still' ? 0 : clip.info.duration };
+}
+
+// A green-screen set as two files in one folder: what goes behind the person and what goes in front.
+// MP4 cannot be see-through, so there the foreground goes out on green.
+export async function exportSet(spec, format = 'mov', outDir = 'exports', named) {
+  if (!FORMATS[format]) throw new Error(`Unknown format "${format}". Use mov, mp4, gif, png or still.`);
+  const first = setClip({ ...spec, part: 'background' });
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
+  const folder = path.join(outDir, named ? `${first.slug}-set` : `${first.slug}-set-${stamp}`), files = [];
+  const frames = format === 'still' ? 1 : first.info.frames;
+  mkdirSync(folder, { recursive: true });
+  for (const [i, [part]] of SET_PARTS.entries()) {
+    const clip = setClip({ ...spec, part, green: format === 'mp4' && part === 'foreground' });
+    files.push(await pipeFrames(clip.info, format, folder, `${i + 1}-${part}`, frames, (f) => clip.frame(f)));
+  }
+  writeFileSync(path.join(folder, 'spots.json'), JSON.stringify({ set: first.set.id, name: first.set.name, scale: first.info.width / first.info.W, note: 'Grid pixels, 240 by 135. Multiply by scale for the clip. feet or seat is the y the person rests on; height is a standing adult.', spots: first.set.spots }, null, 2));
+  return { folder, files, frames, seconds: format === 'still' ? 0 : first.info.duration };
 }
 
 // `only` exports one layer (see LAYERS in engine.js) in place of the whole clip.

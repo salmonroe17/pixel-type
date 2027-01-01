@@ -550,6 +550,6 @@ const OWN = [
   { id: 'campfire', name: 'Campfire', kind: 'objects', w: 48, h: 56, draw: campfire },
   { id: 'slime', name: 'Slime', kind: 'creatures', w: 48, h: 40, at: 0.5, draw: slime },
 ];
-// Left out until it is redrawn: the platformer level reads too close to a well-known game.
-const HELD = new Set(['rb-platformer']);
+// Ids drawn but not shown.
+const HELD = new Set([]);
 export const ART = [...OWN, ...OBJECTS_A, ...OBJECTS_B, ...CREATURES, ...ROOMS, ...WORLDS, ...EFFECTS].filter((p) => !HELD.has(p.id));

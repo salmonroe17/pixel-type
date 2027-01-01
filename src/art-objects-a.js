@@ -182,19 +182,22 @@ function joystick(t) {
 }
 
 function vr(t) {
-  const a = new Art(42, 32), f = Math.floor(t * ART_FPS), st = (f >> 2) % 6;
-  a.rect(11, 4, 20, 2, DARK[1]); a.rect(11, 4, 20, 1, DARK[0]); a.rect(9, 5, 2, 3, DARK[1]); a.rect(31, 5, 2, 3, DARK[2]);   // the strap over the top
-  a.rect(3, 12, 3, 8, DARK[1]); a.rect(36, 12, 3, 8, DARK[2]);
-  box3(a, 6, 8, 30, 16, GREY, 3, 2); cut(a, [6, 8], [7, 8], [6, 9], [35, 8], [34, 8], [35, 9], [6, 23], [7, 23], [6, 22], [35, 23], [34, 23], [35, 22]);
-  for (let x = 19; x <= 22; x++) cut(a, [x, 23], [x, 22]); cut(a, [20, 21], [21, 21]);
-  // the glass: a grid world scrolls toward you, with one star
-  a.rect(9, 11, 24, 8, NIGHT);
-  a.rect(9, 15, 24, 1, hex('#ff7ab6'));
-  for (let k = 0; k < 2; k++) a.rect(9, 16 + ((st + k * 2) % 3), 24, 1, PURPLE[1]);
-  for (const x of [12, 17, 21, 25, 30]) a.put(x + (x < 21 ? -1 : x > 21 ? 1 : 0), 18, PURPLE[0]);
-  a.put(st < 3 ? 13 : 27, 12 + (st % 2), HLT); a.rect(19, 12, 4, 3, SUN); a.rect(19, 14, 4, 1, HOT);
-  a.rect(8, 10, 1, 6, WHITE);
-  a.outline(INK); floor(a, 26, 6, 35);
+  const a = new Art(46, 38), f = Math.floor(t * ART_FPS), st = (f >> 1) % 12, bl = (f >> 2) % 2;
+  // the head strap: a loop going back round the head, and a band over the top
+  for (let y = -8; y <= 8; y++) for (let x = -13; x <= 13; x++) { const nx = x / 13.4, ny = y / 8.4, d = nx * nx + ny * ny; if (d <= 1 && d > 0.5) a.put(29 + x, 17 + y, nx > 0.55 ? DARK[2] : ny < -0.6 ? DARK[0] : DARK[1]); }
+  for (let i = 0; i <= 21; i++) { const u = i / 21, y = Math.round(12 - 32 * u * (1 - u) - 2 * u); a.rect(15 + i, y, 1, 3, i > 15 ? DARK[2] : DARK[1]); a.put(15 + i, y, DARK[0]); }
+  // the visor: a box seen from the front left, top lit, side in shade
+  for (let j = 1; j <= 4; j++) a.rect(4 + j * 2, 16 - j, 22, 1, j === 4 ? GREY[1] : GREY[0]);
+  for (let i = 0; i < 8; i++) { const sh = i >> 1; a.rect(26 + i, 16 - sh, 1, 14, GREY[2]); if (i > 2) a.rect(26 + i, 19 - sh, 1, 6, DARK[1]); }
+  box3(a, 4, 16, 22, 14, GREY, 0, 2); cut(a, [4, 16], [4, 29], [13, 29], [14, 29], [15, 29], [16, 29], [14, 28], [15, 28]);
+  a.rect(7, 15, 6, 1, WHITE);
+  // the dark front panel, a light sweeping across it, and a lens sensor in each top corner
+  a.rect(6, 18, 18, 9, NIGHT);
+  if (st < 10) for (let r = 0; r < 9; r++) for (let k = 0; k < 4; k++) { const x = 2 + st * 2 + ((8 - r) >> 1) + k; if (x >= 6 && x <= 23) a.put(x, 18 + r, k === 1 || k === 2 ? SKY : PURPLE[1]); }
+  for (const [x, y] of [[7, 19], [22, 19], [7, 25], [22, 25]]) a.put(x, y, SKY);
+  // tracking lights blink in turn
+  a.rect(12, 14, 2, 1, bl ? LED : LEDOFF); a.rect(24, 13, 2, 1, bl ? LEDOFF : LED); a.put(28, 26, bl ? HOT : RED[2]);
+  a.outline(INK); floor(a, 32, 4, 41);
   return a.px;
 }
 
@@ -301,16 +304,27 @@ function camera(t) {
 }
 
 function vacuum(t) {
-  const a = new Art(42, 26), f = Math.floor(t * ART_FPS), st = (f >> 2) % 6, o = [0, 1, 2, 3, 2, 1][st];
-  ell(a, 18 + o, 13, 15, 6, [DARK[1], DARK[1], DARK[2]]);                     // the skirt
-  ell(a, 18 + o, 10, 15, 5, [GREY[0], GREY[1], GREY[1]]);                     // the lid
-  a.rect(8 + o, 14, 21, 1, GREY[2]); a.rect(5 + o, 13, 3, 1, GREY[2]); a.rect(29 + o, 13, 3, 1, GREY[2]);
-  a.rect(14 + o, 8, 9, 3, DARK[1]); a.rect(15 + o, 7, 7, 1, DARK[1]); a.rect(15 + o, 11, 7, 1, DARK[2]); a.rect(15 + o, 8, 4, 1, DARK[0]);
-  a.rect(25 + o, 10, 2, 1, f % 12 < 8 ? LED : LEDOFF);
-  a.rect(31 + o, 15, 2, 2, HOT);   // its bumper eye
-  a.outline(INK); floor(a, 21, 2 + o, 34 + o);
-  // crumbs ahead of it get eaten as it rolls up
-  if (o < 2) a.put(38, 19, SUN); if (o < 3) a.put(40, 18, PAPER[1]); if (o < 1) a.put(36, 18, PAPER[1]);
+  const a = new Art(46, 30), f = Math.floor(t * ART_FPS), st = (f >> 2) % 4, o = [0, 1, 1, 0][st], cx = 18 + o, sp = (f >> 1) % 2;
+  // a low drum seen from above and in front: underside, bumper, seam, rim, lid
+  ell(a, cx, 19, 16, 6, [DARK[2], DARK[2], DARK[2]]);
+  ell(a, cx, 18, 16, 6, [GREY[1], GREY[2], DARK[0]]);
+  ell(a, cx, 15, 16, 6, [DARK[2], DARK[2], DARK[2]]);
+  ell(a, cx, 14, 16, 6, [GREY[1], GREY[2], GREY[2]]);
+  ell(a, cx, 13, 16, 6, [GREY[0], GREY[1], GREY[1]]);
+  a.rect(cx - 9, 9, 6, 1, WHITE);
+  // the bumper's sensor window, with a light that paces
+  a.rect(cx - 2, 22, 11, 2, NIGHT); a.rect(cx - 1 + [0, 3, 6, 3][st], 22, 2, 1, HOT);
+  // the lidar turret, its eye going round
+  ell(a, cx - 2, 12, 5, 2, [DARK[1], DARK[1], DARK[2]]); a.rect(cx - 7, 10, 11, 2, DARK[1]); a.rect(cx + 2, 10, 2, 2, DARK[2]);
+  ell(a, cx - 2, 9, 5, 2, [DARK[0], DARK[0], DARK[1]]);
+  const [ex, ey] = [[-5, 9], [-2, 8], [1, 9], [-2, 10]][(f >> 1) % 4]; a.rect(cx + ex, ey, 2, 1, ORANGE[0]);
+  // the status ring
+  a.rect(cx + 6, 14, 5, 3, GREEN[2]); a.rect(cx + 7, 13, 3, 5, GREEN[2]); a.rect(cx + 7, 14, 3, 3, st % 2 ? GREEN[1] : LED); a.put(cx + 8, 15, st % 2 ? GREEN[2] : WHITE);
+  a.outline(INK);
+  // side brushes spin in two held frames, and dust is pulled in from ahead
+  for (const hx of [cx - 13, cx + 13]) for (let k = 1; k <= 3; k++) for (const [dx, dy] of sp ? [[1, 0], [-1, 0], [0, 1]] : [[1, 1], [-1, 1], [0, -1]]) if (!a.has(hx + dx * k, 25 + dy * k)) a.put(hx + dx * k, 25 + dy * k, k === 3 ? SUN : ORANGE[1]);
+  floor(a, 27, cx - 15, cx + 15);
+  for (let k = 0; k < 4; k++) { const x = 44 - ((st * 2 + k * 3) % 8), y = 25 - (k % 2) * 2 - (x < 40 ? 1 : 0); if (x > cx + 18) a.put(x, y, k % 2 ? SUN : PAPER[1]); }
   return a.px;
 }
 
@@ -374,16 +388,20 @@ function books(t) {
 }
 
 function sticky(t) {
-  const a = new Art(36, 34), f = Math.floor(t * ART_FPS), curl = [3, 3, 4, 6, 6, 4][(f >> 2) % 6];
+  const a = new Art(38, 40), f = Math.floor(t * ART_FPS), st = (f >> 1) % 12;
+  const dy = [0, 0, 0, 0, 0, -3, -7, -10, -10, -5, 0, 0][st], c = [0, 3, 5, 7, 5, 7, 4, 0, 0, 0, 0, 0][st];
   const Y = T('#fff2a0', '#ffd84a', '#d8a020'), P = T('#ffc0dc', '#ff7ab6', '#c04080');
-  box3(a, 10, 4, 20, 20, P, 2, 2);                                              // a pink one behind
-  box3(a, 5, 8, 22, 21, Y, 0, 0); a.rect(5, 26, 22, 3, Y[2]); a.rect(5, 27, 22, 1, Y[1]); a.rect(5, 8, 22, 2, Y[0]);
-  a.rect(8, 13, 12, 1, BROWN[2]); a.rect(8, 16, 15, 1, BROWN[2]); a.rect(8, 19, 9, 1, BROWN[2]); a.rect(19, 19, 2, 1, HOT);
-  // the top note's corner lifts and settles
-  for (let j = 0; j < curl; j++) { for (let i = 0; i < curl - j; i++) cut(a, [26 - i, 28 - j]); a.put(26 - (curl - j) , 28 - j, Y[0]); }
-  for (let j = 0; j < curl; j++) a.rect(27 - curl + 1 + j - j, 28 - j, 0, 1, Y[2]);
-  for (let j = 0; j < curl - 1; j++) for (let i = 0; i < curl - 1 - j; i++) a.put(26 - i, 28 - j, Y[2]);
-  a.outline(INK); floor(a, 30, 3, 31);
+  box3(a, 11, 10, 22, 20, P, 2, 2);                                              // a pink pad behind
+  box3(a, 5, 15, 22, 19, Y, 0, 0); a.rect(5, 34, 22, 3, Y[2]); a.rect(5, 35, 22, 1, Y[1]);   // the yellow pad
+  a.rect(10, 20, 12, 1, Y[2]); a.rect(10, 24, 9, 1, Y[2]);
+  // the top note: its corner peels and flutters, then it lifts off and slaps back down
+  const n = new Art(21, 19);
+  n.rect(0, 0, 21, 19, GREEN[1]); n.rect(0, 0, 21, 2, GREEN[0]); n.rect(0, 18, 21, 1, GREEN[2]);
+  n.rect(3, 5, 12, 1, GREEN[2]); n.rect(3, 8, 15, 1, GREEN[2]); n.rect(3, 11, 9, 1, GREEN[2]); n.rect(14, 11, 2, 1, HOT);
+  for (let j = 0; j <= c && c; j++) for (let i = 0; i <= c; i++) { const x = 20 - i, y = 18 - j; if (i + j < c) cut(n, [x, y]); else if (i + j === c) n.put(x, y, GREEN[2]); else n.put(x, y, PAPER[0]); }
+  a.stamp(n, 8, 13 + dy);
+  a.outline(INK); floor(a, 38, 4, 33);
+  if (st === 10) dots(a, [[2, 18], [1, 17], [2, 31], [1, 32], [31, 33], [32, 34], [35, 9], [36, 8], [6, 10], [5, 9]], HLT);
   return a.px;
 }
 
@@ -671,7 +689,7 @@ export const PIECES = [
   { id: 'oa-tablet', name: 'Tablet and stylus', kind: 'objects', w: 46, h: 38, draw: tablet, at: 4.2 },
   { id: 'oa-cartridge', name: 'Game cartridge', kind: 'objects', w: 32, h: 38, draw: cartridge },
   { id: 'oa-joystick', name: 'Joystick', kind: 'objects', w: 36, h: 40, draw: joystick },
-  { id: 'oa-vr-headset', name: 'VR headset', kind: 'objects', w: 42, h: 32, draw: vr },
+  { id: 'oa-vr-headset', name: 'VR headset', kind: 'objects', w: 46, h: 38, draw: vr },
   { id: 'oa-usb-stick', name: 'USB stick', kind: 'objects', w: 40, h: 24, draw: usb },
   { id: 'oa-hard-drive', name: 'Hard drive', kind: 'objects', w: 40, h: 38, draw: harddrive },
   { id: 'oa-server-rack', name: 'Server rack', kind: 'objects', w: 32, h: 48, draw: server },
@@ -679,12 +697,12 @@ export const PIECES = [
   { id: 'oa-desk-lamp', name: 'Desk lamp', kind: 'objects', w: 40, h: 42, draw: lamp, at: 2 },
   { id: 'oa-speaker', name: 'Speaker', kind: 'objects', w: 32, h: 44, draw: speaker },
   { id: 'oa-camera-tripod', name: 'Camera on tripod', kind: 'objects', w: 40, h: 48, draw: camera },
-  { id: 'oa-robot-vacuum', name: 'Robot vacuum', kind: 'objects', w: 42, h: 26, draw: vacuum },
+  { id: 'oa-robot-vacuum', name: 'Robot vacuum', kind: 'objects', w: 46, h: 30, draw: vacuum },
   { id: 'oa-battery', name: 'Battery', kind: 'objects', w: 26, h: 42, draw: battery, at: 1.4 },
   { id: 'oa-cd', name: 'CD', kind: 'objects', w: 34, h: 36, draw: cd },
   { id: 'oa-notebook', name: 'Notebook and pencil', kind: 'objects', w: 42, h: 38, draw: notebook, at: 1.6 },
   { id: 'oa-books', name: 'Stack of books', kind: 'objects', w: 40, h: 38, draw: books, at: 1.4 },
-  { id: 'oa-sticky-notes', name: 'Sticky notes', kind: 'objects', w: 36, h: 34, draw: sticky },
+  { id: 'oa-sticky-notes', name: 'Sticky notes', kind: 'objects', w: 38, h: 40, draw: sticky },
   { id: 'oa-desk-plant', name: 'Desk plant', kind: 'objects', w: 34, h: 44, draw: plant },
   { id: 'oa-alarm-clock', name: 'Alarm clock', kind: 'objects', w: 36, h: 40, draw: alarm },
   { id: 'oa-wall-clock', name: 'Wall clock', kind: 'objects', w: 36, h: 36, draw: wallclock },

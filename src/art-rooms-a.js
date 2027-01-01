@@ -160,6 +160,13 @@ function cat(a, x, y, [l, m, d], f) {
 }
 // a dark leafy plant for the foreground corner
 function fgLeaves(a, x, y, c, flip = 1) { for (const [dx, dy, r] of [[2, -26, 9], [16, -14, 8], [-6, -10, 7], [26, 0, 7], [8, 2, 8]]) { disc(a, x + flip * dx, y + dy, r, Math.round(r * 0.6), c); a.line(x + flip * dx, y + dy, x + flip * 6, y + 18, c); a.line(x + flip * dx + 1, y + dy, x + flip * 6 + 1, y + 18, c); } }
+// a foreground shape painted on its own layer, then given a lighter rim along its top and left edges
+function rimmed(a, rim, draw) {
+  const s = new Art(W, H); draw(s); a.stamp(s, 0, 0);
+  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) if (s.has(x, y) && (!s.has(x, y - 1) || !s.has(x - 1, y))) a.put(x, y, rim);
+}
+// a curved band from three points (start, pull, end), th pixels tall
+function curve(a, [x0, y0], [x1, y1], [x2, y2], th, c) { for (let i = 0; i <= 40; i++) { const k = i / 40, u = 1 - k; a.rect(Math.round(u * u * x0 + 2 * u * k * x1 + k * k * x2), Math.round(u * u * y0 + 2 * u * k * y1 + k * k * y2), 2, th, c); } }
 
 // =====================================================================================
 // INTERIORS
@@ -252,8 +259,14 @@ function bedroom(t) {
   // rug, controller and its cable
   a.rect(108, 108, 86, 14, hex('#e07a90')); a.rect(108, 108, 86, 1, hex('#ffa8b8')); a.rect(112, 111, 78, 1, hex('#ffd07a')); a.rect(112, 118, 78, 1, hex('#ffd07a')); a.rect(108, 121, 86, 1, hex('#a84a68'));
   a.rect(160, 112, 10, 4, hex('#e8e4f4')); a.rect(160, 115, 10, 1, hex('#a8a0c0')); a.put(162, 113, hex('#ff5a7a')); a.put(167, 113, hex('#5ab8ff')); a.line(165, 111, 158, 98, hex('#44243c'));
-  // foreground: a bean bag and the end of a shelf
-  disc(a, 70, 134, 34, 16, FG); disc(a, 58, 122, 14, 8, FG); a.rect(226, 70, 14, 65, FG); a.rect(220, 104, 6, 31, FG);
+  // foreground: the back of a gaming chair, and the end of a shelf
+  rimmed(a, hex('#8e549c'), (s) => {
+    s.rect(53, 88, 20, 1, FG); s.rect(51, 89, 24, 2, FG); s.rect(50, 91, 26, 10, FG); s.rect(52, 101, 22, 1, FG); s.rect(56, 102, 14, 3, FG);   // headrest and neck
+    s.rect(48, 105, 30, 1, FG); s.rect(45, 106, 36, 1, FG); quad(s, 107, 43, 82, 113, 41, 84, FG); quad(s, 114, 41, 84, 134, 46, 79, FG);          // winged back
+    for (const x of [28, 86]) { s.rect(x, 119, 12, 3, FG); s.rect(x + 4, 122, 3, 13, FG); }                                                         // armrests
+  });
+  a.rect(56, 110, 2, 25, hex('#4a2654')); a.rect(68, 110, 2, 25, hex('#4a2654')); a.rect(57, 94, 12, 1, hex('#4a2654'));
+  a.rect(226, 70, 14, 65, FG); a.rect(220, 104, 6, 31, FG);
   return a.px;
 }
 
@@ -521,7 +534,11 @@ function kitchen(t) {
   // fridge with magnets
   a.rect(204, 44, 36, 60, SH); box(a, 200, 40, 40, 60, C('d8f0f0 b0d8dc 80b0b8'), 2, 2); a.rect(200, 60, 38, 1, hex('#80b0b8')); a.rect(204, 48, 2, 8, hex('#68708c')); a.rect(204, 66, 2, 12, hex('#68708c')); a.rect(216, 46, 4, 4, hex('#ffd07a')); a.rect(224, 50, 3, 3, hex('#e0607a')); a.rect(214, 66, 10, 8, WHITE); a.put(219, 66, hex('#e0607a'));
   // foreground: the table edge with a fruit bowl
-  a.rect(0, 122, 150, 13, FG); a.rect(0, 122, 150, 2, hex('#6a4c3c')); quad(a, 112, 40, 80, 121, 48, 72, FG); disc(a, 52, 110, 6, 5, FG); disc(a, 64, 108, 6, 6, FG); disc(a, 74, 111, 5, 4, FG); a.put(64, 101, FG); a.put(65, 100, FG);
+  a.rect(0, 122, 150, 13, FG); a.rect(0, 122, 150, 2, hex('#6a4c3c')); const RK = hex('#a07c5e');
+  rimmed(a, RK, (s) => { curve(s, [62, 106], [80, 108], [88, 92], 4, FG); s.rect(88, 89, 2, 4, FG); });                                   // a banana
+  rimmed(a, RK, (s) => { disc(s, 67, 102, 7, 7, FG); });                                                                                 // an orange
+  rimmed(a, RK, (s) => { disc(s, 54, 104, 6, 6, FG); s.rect(54, 95, 1, 4, FG); s.rect(55, 95, 4, 2, FG); });                              // an apple with a leaf
+  rimmed(a, RK, (s) => { s.rect(36, 109, 50, 2, FG); quad(s, 111, 38, 83, 118, 48, 73, FG); s.rect(52, 119, 18, 3, FG); });              // the bowl
   return a.px;
 }
 
@@ -747,8 +764,17 @@ function studioFlat(t) {
   const LT = C('8a7a70 64544c 42342e'); a.rect(210, 56, 2, 42, LT[1]); a.line(210, 96, 202, 102, LT[1]); a.line(211, 96, 219, 102, LT[1]); a.rect(198, 26, 26, 32, LT[2]); a.rect(196, 28, 22, 28, f % 48 < 40 || f % 4 < 2 ? WHITE : hex('#ffe8a8')); a.rect(196, 28, 22, 1, LT[0]); a.rect(196, 41, 22, 1, hex('#f0dca0')); a.rect(206, 28, 1, 28, hex('#f0dca0'));
   a.line(212, 100, 236, 108, LT[2]); a.line(236, 108, 239, 108, LT[2]);
   for (let i = 0; i < 5; i++) { const st = ((f >> 2) + i * 5) % 12; a.put(20 + i * 9 + (st & 1), 14 + i * 11 + st, WHITE); }   // dust in the light
-  // foreground: a near lamp head and its stand, a flight case
-  a.rect(18, 40, 4, 95, FG); quad(a, 8, 6, 34, 40, 0, 44, FG); a.rect(0, 40, 46, 3, FG); a.put(24, 48, f % 12 < 6 ? hex('#ff5a4a') : hex('#8a3024')); a.rect(23, 52, 2, 2, hex('#7affb0'));
+  // foreground: a near fresnel lamp with barn doors on its tripod, a flight case
+  for (const [x0, y0, x1, y1] of [[24, 131, 52, 126], [52, 126, 88, 131], [88, 131, 118, 134]]) { a.line(x0, y0, x1, y1, FG); a.line(x0, y0 + 1, x1, y1 + 1, FG); }   // its cable on the floor
+  rimmed(a, hex('#a8744a'), (s) => {
+    s.rect(6, 16, 26, 28, FG); s.rect(4, 18, 2, 24, FG); s.rect(2, 22, 2, 16, FG); s.rect(32, 13, 4, 34, FG);                   // the drum, its rounded back, the lens ring
+    for (let k = 0; k < 3; k++) { s.line(36, 13 + k, 52, 3 + k, FG); s.line(36, 44 + k, 52, 54 + k, FG); }                       // barn doors, top and bottom
+    s.rect(9, 44, 3, 8, FG); s.rect(26, 44, 3, 8, FG); s.rect(9, 50, 20, 3, FG);                                                 // the yoke
+    s.rect(17, 53, 4, 82, FG); s.rect(15, 64, 8, 4, FG); s.rect(15, 108, 8, 4, FG);                                              // the stand and its collars
+    for (let k = 0; k < 2; k++) { s.line(17 + k, 112, 2 + k, 135, FG); s.line(20 + k, 112, 35 + k, 135, FG); }                   // tripod legs
+  });
+  a.rect(36, 17, 2, 26, hex('#fff6d0')); for (const x of [10, 14, 18]) a.rect(x, 21, 1, 18, hex('#6e4836'));
+  a.put(26, 38, f % 12 < 6 ? hex('#ff5a4a') : hex('#8a3024')); a.rect(25, 22, 2, 2, hex('#7affb0'));
   a.rect(176, 116, 64, 19, FG); a.rect(176, 116, 64, 2, hex('#6e4836')); a.rect(204, 124, 10, 4, hex('#6e4836')); a.rect(180, 120, 3, 3, hex('#6e4836')); a.rect(233, 120, 3, 3, hex('#6e4836'));
   return a.px;
 }
@@ -787,7 +813,12 @@ function shelfWall(t) {
   plant(a, 24, 82, 2, C('ffd07a e0a040 a87020'), C('8ae0a0 4aa878 2a7058')); a.rect(184, 66, 18, 16, WD[0]); a.rect(186, 68, 14, 12, hex('#5a9ad0')); disc(a, 193, 73, 2, 2, hex('#ffd07a')); a.rect(186, 77, 14, 3, hex('#5ab890')); a.rect(200, 67, 2, 15, WD[2]);
   mug(a, 210, 82, C('ffffff f0e8d8 c8c0b0'), f);
   // foreground: the back of a sofa and a lamp
-  a.rect(0, 114, 128, 21, FG); a.rect(0, 112, 126, 2, FG); a.rect(0, 112, 126, 1, hex('#5c3a4a')); a.rect(62, 116, 1, 19, hex('#5c3a4a')); a.rect(128, 120, 8, 15, FG);
+  rimmed(a, hex('#85566c'), (s) => {
+    for (const x of [16, 70]) { s.rect(x + 5, 105, 42, 1, FG); s.rect(x + 2, 106, 48, 1, FG); s.rect(x + 1, 107, 50, 1, FG); s.rect(x, 108, 52, 6, FG); }   // two cushion humps
+    s.rect(16, 113, 106, 22, FG);
+    for (const x of [2, 122]) { s.rect(x + 3, 114, 8, 1, FG); s.rect(x + 1, 115, 12, 1, FG); s.rect(x, 116, 14, 19, FG); }                                 // rounded arms
+  });
+  a.rect(68, 113, 2, 22, hex('#2a1422')); a.rect(15, 118, 1, 17, hex('#2a1422')); a.rect(122, 118, 1, 17, hex('#2a1422'));
   a.rect(214, 84, 3, 51, FG); quad(a, 70, 208, 222, 86, 200, 230, FG); a.rect(200, 86, 31, 1, f % 48 < 46 ? hex('#ffd07a') : hex('#c09a50'));
   return a.px;
 }
@@ -835,26 +866,43 @@ function blueprint(t) {
   return a.px;
 }
 
-// a dark corner lit by two neon tubes
+// a dark room corner: a neon ring on one wall, a neon triangle on the other
 function neonCorner(t) {
-  const a = new Art(W, H), f = F(t), FG = hex('#08060f'), LW = hex('#1c1634'), RW = hex('#2a2048'), PK = hex('#ff5ab8'), CY = hex('#5af0ff');
+  const a = new Art(W, H), f = F(t), FG = hex('#08060f'), LW = hex('#191330'), RW = hex('#2e2452'), FLR = hex('#1f1838'), EDGE = hex('#0d0a1a'), LN = hex('#2c2350'), PK = hex('#ff5ab8'), CY = hex('#5af0ff'), CLIP = hex('#68608a');
   const flick = f % 48 < 34 || f % 48 >= 40 || f % 2, cOn = f % 48 < 20 || f % 48 >= 24;
-  a.rect(0, 0, 84, 100, LW); a.rect(84, 0, 156, 100, RW); a.rect(84, 0, 1, 100, hex('#120e24'));
-  quad(a, 88, 0, 84, 100, 0, 84, hex('#120e24')); a.rect(0, 100, W, 35, hex('#1a1430')); quad(a, 88, 0, 83, 134, 0, 40, hex('#161029'));
-  for (const [x0, x1] of [[84, 40], [120, 110], [160, 190], [200, 270]]) a.line(x0, 100, x1, 134, hex('#251c44')); a.rect(84, 100, 156, 1, hex('#3a2c60')); a.rect(40, 116, 200, 1, hex('#251c44'));
-  // glow on the walls: the one dithered thing
-  if (flick) { dz(a, 86, 6, 18, 88, hex('#5a2a6a')); a.rect(86, 10, 8, 80, hex('#4a2460')); }
-  if (cOn) { dz(a, 126, 22, 90, 26, hex('#2a4a78')); a.rect(132, 28, 78, 12, hex('#2a4070')); }
-  // the tubes: a pink upright in the corner, a blue bar and drop on the right wall
-  a.rect(88, 12, 3, 76, flick ? PK : hex('#6a2a5a')); if (flick) a.rect(89, 12, 1, 76, HLT); a.rect(87, 10, 5, 2, hex('#68608a')); a.rect(87, 88, 5, 2, hex('#68608a'));
-  const cc = cOn ? CY : hex('#2a6a7a'); a.rect(136, 32, 70, 3, cc); a.rect(203, 32, 3, 30, cc); if (cOn) { a.rect(136, 33, 70, 1, WHITE); a.rect(204, 34, 1, 28, WHITE); } a.rect(134, 31, 2, 5, hex('#68608a')); a.rect(202, 62, 5, 2, hex('#68608a'));
-  // their light on the floor, in flat bars
-  if (flick) { quad(a, 101, 92, 104, 108, 96, 116, hex('#5a2a6a')); quad(a, 110, 98, 114, 113, 100, 118, hex('#3a2050')); }
-  if (cOn) { a.rect(140, 104, 64, 2, hex('#2a4a78')); a.rect(150, 109, 50, 1, hex('#223a64')); }
-  // a cable from the tube to a box
-  a.line(205, 64, 214, 92, hex('#120e24')); a.rect(210, 92, 12, 8, hex('#3a2c60')); a.rect(210, 92, 12, 1, hex('#5a4a88')); a.put(213, 95, cOn ? hex('#7affb0') : hex('#2a6a4a'));
-  // foreground: a crate and a coil of cable
-  a.rect(0, 112, 46, 23, FG); a.rect(0, 112, 46, 2, hex('#1c1634')); a.rect(6, 102, 26, 10, FG); disc(a, 214, 130, 18, 6, FG); disc(a, 214, 129, 10, 2, hex('#1a1430'));
+  const CX = 84, CB = 92, ly = (x) => CB + Math.round((CX - x) * 24 / 84), ry = (x) => CB + Math.round((x - CX) * 14 / 155);
+  // floor, then the two walls: the left one in shadow, the right one lighter
+  a.rect(0, 0, W, H, FLR);
+  for (let x = 0; x < W; x++) { const b = x < CX ? ly(x) : ry(x); a.rect(x, 0, 1, b, x < CX ? LW : RW); a.rect(x, b - 3, 1, 3, x < CX ? EDGE : hex('#211a40')); a.put(x, b - 4, x < CX ? hex('#241c44') : hex('#40346c')); a.put(x, b, EDGE); }
+  a.rect(CX, 0, 1, CB, EDGE); a.rect(CX + 1, 0, 1, CB - 4, hex('#40346c'));
+  // the neon's light on walls and floor: flat inside, a dithered fringe (the one dithered thing)
+  if (flick) { disc(a, 40, 46, 28, 34, hex('#3e1f58'), true); disc(a, 40, 46, 21, 27, hex('#3e1f58')); disc(a, 38, 122, 32, 7, hex('#43225c'), true); disc(a, 38, 122, 22, 4, hex('#43225c')); }
+  if (cOn) { disc(a, 136, 52, 38, 31, hex('#2a4478'), true); disc(a, 136, 52, 29, 23, hex('#2a4478')); disc(a, 138, 112, 36, 6, hex('#25406c'), true); disc(a, 138, 112, 25, 3, hex('#25406c')); }
+  // floor lines running out from the corner, and two rows that follow the walls
+  for (const ex of [-150, -40, 30, 84, 150, 240, 420]) { const k = 0.22; a.line(Math.round(CX + (ex - CX) * k), Math.round(CB + (134 - CB) * k), ex, 134, LN); }
+  for (const d of [13, 30]) { a.line(0, ly(0) + d * 2, CX, CB + d, LN); a.line(CX, CB + d, 239, ry(239) + Math.round(d * 1.6), LN); }
+  // left wall: a pink ring
+  const pk = flick ? PK : hex('#6a2a5a');
+  disc(a, 40, 46, 13, 19, pk); if (flick) disc(a, 40, 46, 12, 18, hex('#ffd0ec')); disc(a, 40, 46, 11, 17, pk); disc(a, 40, 46, 10, 16, flick ? hex('#3e1f58') : LW);
+  a.rect(38, 24, 5, 2, CLIP); a.rect(38, 66, 5, 2, CLIP); a.line(40, 68, 40, ly(40) - 5, EDGE);
+  // right wall: a blue triangle
+  const cc = cOn ? CY : hex('#2a6a7a');
+  for (let k = -1; k <= 1; k++) { a.line(114 + k, 70, 136 + k, 28, cc); a.line(136 + k, 28, 158 + k, 70, cc); } a.rect(113, 69, 47, 3, cc);
+  if (cOn) { a.line(114, 70, 136, 28, WHITE); a.line(136, 28, 158, 70, WHITE); a.rect(114, 70, 45, 1, WHITE); }
+  a.rect(134, 25, 5, 2, CLIP); a.rect(111, 70, 2, 4, CLIP); a.rect(160, 70, 2, 4, CLIP);
+  // a cable down to a small box with a light
+  a.line(161, 74, 164, 90, EDGE); a.rect(160, 90, 12, 8, hex('#3a2c60')); a.rect(160, 90, 12, 1, hex('#5a4a88')); a.rect(170, 91, 2, 7, hex('#241c44')); a.put(163, 93, cOn ? hex('#7affb0') : hex('#2a6a4a'));
+  // a stool, lit from the left by the blue
+  disc(a, 187, 125, 16, 2, EDGE);
+  rimmed(a, cOn ? hex('#4a86b4') : hex('#3a2f66'), (s) => {
+    s.rect(174, 95, 26, 5, FG); s.rect(176, 100, 22, 1, FG); s.rect(176, 113, 22, 2, FG);
+    for (let k = 0; k < 3; k++) { s.line(177 + k, 101, 173 + k, 124, FG); s.line(194 + k, 101, 198 + k, 124, FG); }
+  });
+  // foreground: a tall plant in a pot
+  rimmed(a, hex('#3a2f66'), (s) => {
+    for (const [bx, tx, ty] of [[213, 200, 92], [217, 208, 74], [221, 219, 62], [225, 230, 72], [229, 239, 88]]) quad(s, ty, tx, tx, 114, bx - 3, bx + 3, FG);
+    s.rect(206, 114, 30, 3, FG); quad(s, 117, 208, 233, 134, 212, 229, FG);
+  });
   return a.px;
 }
 

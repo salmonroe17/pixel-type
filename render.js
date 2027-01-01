@@ -12,7 +12,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exportClip as exportWhole, exportLayers } from './src/export-node.js';
+import { exportClip as exportWhole, exportLayers, exportSet } from './src/export-node.js';
+import { SETS } from './src/art-parts.js';
 
 import { getPreset, listPresets, exportAll } from './src/presets-node.js';
 import { normalize, clipInfo, textSize, FONTS, DEFAULTS, FONT_LIST, TREATMENT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENE_INS, SCENERY_LIST, FX_LIST, BACKDROP_LIST, ICON_LIST, PICTURE_LIST, DIRS } from './src/engine.js';
@@ -49,6 +50,12 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
 
 if (args[0] === '--list') {
   for (const p of listPresets()) console.log(`${p.id}  "${p.spec.text.replace(/\n/g, ' / ')}"  ${p.spec.font}, ${p.spec.treatment}, ${p.spec.palette}`);
+} else if (args[0] === '--set') {
+  // A green-screen set as two clips: what goes behind you and what goes in front.
+  const want = String(args[1] || '').toLowerCase(), set = SETS.find((s) => s.id === want || s.id === `st-${want}` || s.name.toLowerCase() === want);
+  if (!set) { console.error(`No set called "${args[1] || ''}". The sets are:\n${SETS.map((s) => `  ${s.id.slice(3)}  (${s.name})`).join('\n')}`); process.exit(1); }
+  const r = await exportSet({ set: set.id, scale: 8 }, args[2] || 'mov', outDir);
+  console.log(`${r.folder}\n${r.files.map((f) => `  ${path.basename(f)}`).join('\n')}\n  spots.json  (${r.frames} frames, ${r.seconds.toFixed(1)}s)`);
 } else if (args[0] === '--options') {
   const ids = (list) => list.map((x) => x.id).join(' ');
   console.log(`FONTS (id: best in / best loop animations)
@@ -100,6 +107,7 @@ DEFAULTS  ${JSON.stringify(DEFAULTS)}`);
   node render.js --preset <name> [format] ["New text"]
   node render.js --all [format]
   node render.js --list      saved presets
+  node render.js --set <name> [format]   a green-screen set as two clips, behind you and in front
   node render.js --options   every font, style, colour, scene and icon
   Add --out <folder> to choose where the file goes.
   Add --layers to save the background, illustrations and text as separate files.`);
