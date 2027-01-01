@@ -24,7 +24,7 @@ out with a see-through background, so there is nothing to cut out in your editor
 The gallery opens with 90 ready-made looks. Press **Your text**, type your own words, and
 every card shows them, so you pick with your eyes instead of guessing.
 
-![The gallery with the word Subscribe typed in, shown in a different pixel look on every card](docs/images/your-text.png)
+![The gallery with the words Side quest typed in, shown in a different pixel look on every card](docs/images/your-text.png)
 
 - The cartridges at the top are a carousel. Press the arrows to flip through looks.
 - **Refresh** shuffles the gallery and mixes in new looks that Pixel Type makes up.

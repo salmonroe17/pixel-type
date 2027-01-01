@@ -4,7 +4,7 @@
 
 ## Summary
 
-Pixel Type is its own app for making animated pixel-art text and icons for YouTube videos. You type some words, pick a pixel font, a colour palette, a style (shadow, outline, 3D block and so on), an optional icon, and an animation for how it comes in, sits on screen and leaves. Then you export a clip with a see-through background, on a colour, or on green. Later it will turn a picture into an animated pixel clip.
+Pixel Type is its own app for making animated pixel-art text and icons, built for fun. You type some words, pick a pixel font, a colour palette, a style (shadow, outline, 3D block and so on), an optional icon, and an animation for how it comes in, sits on screen and leaves. Then you export a clip with a see-through background, on a colour, or on green. Later it will turn a picture into an animated pixel clip.
 
 Everything is drawn fresh. The reference images set the range of styles; no font or artwork is copied from them, and no outside font file is used.
 
@@ -27,7 +27,7 @@ A clip is separate choices stacked together, so every choice works with every ot
 
 | # | Question | My pick | Why, and what it costs |
 |---|---|---|---|
-| Q12 | Which of the 12 pen-drawn fonts still need redrawing by hand? | **None until you have used them in a video** | 11 fonts are hand-drawn now. The pen-drawn ones (Vogue, Press, Anvil, Fizz, Turbo, Deco, Saloon, Lores and the thin scripts) hold up at normal sizes. Each redraw is about a session of work |
+| Q12 | Which of the 12 pen-drawn fonts still need redrawing by hand? | **None until you have used them** | 11 fonts are hand-drawn now. The pen-drawn ones (Vogue, Press, Anvil, Fizz, Turbo, Deco, Saloon, Lores and the thin scripts) hold up at normal sizes. Each redraw is about a session of work |
 | Q13 | Should picking a font also switch the animation to its best fit? | **No: show the fits first in the lists, and let you click them** | Switching by itself would overwrite an animation you had chosen on purpose |
 
 ## Decided

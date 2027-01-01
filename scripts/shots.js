@@ -17,7 +17,7 @@ const SHOTS = [
   ['editor', `${APP}?look=Space%20cadet`, 1440, 900, 2.4],
   ['icons', `${APP}?view=icons`, 1440, 900, 1.5],
   ['your-text', `${APP}?view=gallery`, 1440, 1100, 2.6,
-    `document.querySelector('#mytext-toggle').click(); document.querySelector('#mytext').value = 'Subscribe'; document.querySelector('#mytext-save').click(); scrollTo(0, 700); document.querySelector('.gallery-view, main, body').scrollTop = 0;`],
+    `document.querySelector('#mytext-toggle').click(); document.querySelector('#mytext').value = 'Side quest'; document.querySelector('#mytext-save').click(); scrollTo(0, 700); document.querySelector('.gallery-view, main, body').scrollTop = 0;`],
   ['play', `${APP}?look=Game%20over`, 1440, 900, 2.2,
     `document.querySelector('[data-tab=play]').click(); document.querySelector('#play-modes button[value=explode]').click();
      setTimeout(() => { const s = document.querySelector('#stage'), r = document.querySelector('#play-canvas').getBoundingClientRect(), o = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true };

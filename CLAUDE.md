@@ -1,6 +1,6 @@
 # Pixel Type
 
-An app for making animated pixel-art text (later icons, and picture-to-pixel video) for YouTube videos. Clips export with a see-through background or on green. Its own app, not a game.
+An app for making animated pixel-art text (later icons, and picture-to-pixel video), built for fun. Clips export with a see-through background or on green. Its own app, not a game.
 
 ## Where things live
 
