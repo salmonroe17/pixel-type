@@ -23,3 +23,9 @@ export function setClip(spec) {
   };
   return { info: { W: set.w, H: set.h, fps: ART_FPS, width: set.w * scale, height: set.h * scale, frames, duration: SECONDS }, frame, slug: slugOf(set.name) || set.id, set };
 }
+
+// The note that goes beside the clips: where the person stands or sits, and how tall they are.
+export function spotsText(spec) {
+  const { info, set } = setClip(spec);
+  return JSON.stringify({ set: set.id, name: set.name, scale: info.width / info.W, note: `Grid pixels, ${info.W} by ${info.H}. Multiply by scale for the clip. feet or seat is the y the person rests on; height is a standing adult.`, spots: set.spots }, null, 2);
+}

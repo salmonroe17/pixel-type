@@ -2,6 +2,7 @@
 // "/api/" requests in the browser. Presets live in this browser; clips go to the visitor's downloads.
 import { normalize, visibleLayers, LAYERS } from '/src/engine.js';
 import { slugOf } from '/src/export-args.js';
+import { spotsText } from '/src/art-export.js';
 
 const KEY = 'pixel-type-presets';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
@@ -54,12 +55,13 @@ function download(name, blob) {
 
 async function answer(url, method, body) {
   if (url.pathname === '/api/export' && body.set) {
-    // The part behind the person and the part in front, zipped together.
+    // The part behind the person, the part in front, and where the person goes, zipped together.
     const name = `${slugOf(body.set.name || body.set.set)}-set`, all = [];
     for (const [i, part] of ['background', 'foreground'].entries()) {
       const files = await render(null, body.format, undefined, undefined, { ...body.set, part, green: body.format === 'mp4' && part === 'foreground' });
       for (const f of files) all.push({ data: f.data, name: body.format === 'png' ? `${name}/${i + 1}-${part}/${f.name}` : `${name}/${i + 1}-${part}.${body.format === 'still' ? 'png' : body.format}` });
     }
+    all.push({ data: new TextEncoder().encode(spotsText(body.set)), name: `${name}/spots.json` });
     return { file: `your downloads as ${download(`${name}.zip`, zip(all))}` };
   }
   if (url.pathname === '/api/export' && body.ui) {

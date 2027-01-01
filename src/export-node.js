@@ -5,7 +5,7 @@ import path from 'node:path';
 import { renderFrame, renderStill, clipInfo, normalize, visibleLayers, LAYERS } from './engine.js';
 import { FORMATS, ffmpegArgs, slugOf } from './export-args.js';
 import { uiClip } from './ui-export.js';
-import { setClip, SET_PARTS } from './art-export.js';
+import { setClip, spotsText, SET_PARTS } from './art-export.js';
 
 // Pipes frames into ffmpeg and gives back the file (or, for PNG frames, the folder) it wrote.
 async function pipeFrames(info, format, outDir, base, frames, frameAt) {
@@ -61,7 +61,7 @@ export async function exportSet(spec, format = 'mov', outDir = 'exports', named)
     const clip = setClip({ ...spec, part, green: format === 'mp4' && part === 'foreground' });
     files.push(await pipeFrames(clip.info, format, folder, `${i + 1}-${part}`, frames, (f) => clip.frame(f)));
   }
-  writeFileSync(path.join(folder, 'spots.json'), JSON.stringify({ set: first.set.id, name: first.set.name, scale: first.info.width / first.info.W, note: 'Grid pixels, 240 by 135. Multiply by scale for the clip. feet or seat is the y the person rests on; height is a standing adult.', spots: first.set.spots }, null, 2));
+  writeFileSync(path.join(folder, 'spots.json'), spotsText(spec));
   return { folder, files, frames, seconds: format === 'still' ? 0 : first.info.duration };
 }
 
