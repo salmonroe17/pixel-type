@@ -67,15 +67,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gif-results img { width: 100%; height: auto; }
 .gif-end { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--dim); }
 .gif-end .gif-by { margin-left: auto; }
-#foot-gif { padding: 0; background: none; border: 0; color: inherit; }
+#foot-gif, #foot-type { padding: 0; background: none; border: 0; color: inherit; }
 .gif-stage { position: relative; overflow: hidden; }
 .gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
-.gif-card { display: grid; gap: 0; padding: 0; background: var(--panel); border: 4px solid var(--ink); box-shadow: 0 0 0 3px var(--line), 6px 6px 0 3px var(--ink); text-align: left; }
+.gif-card { background: var(--panel); border: 4px solid var(--ink); box-shadow: 0 0 0 3px var(--line), 6px 6px 0 3px var(--ink); }
 .gif-card:hover { transform: translate(-2px, -2px); box-shadow: 0 0 0 3px var(--text), 8px 8px 0 3px var(--ink); }
-.gif-card canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ink); }
-.gif-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; color: var(--dim); }
-.gif-card span { padding: 10px 12px; }
-#gif-make { height: calc(100vh - 286px); }
+.gif-open { display: block; width: 100%; padding: 0; background: none; border: 0; line-height: 0; }
+.gif-open canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ink); }
+.gif-card .cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 4px 4px 4px 10px; border-top: 3px solid var(--ink); }
+.gif-card .cap span { overflow: hidden; }
+.gif-more-row { display: flex; justify-content: center; margin-top: 28px; }
+.gif-more-row .btn { min-width: 160px; }
+.gif-none { padding: 40px 0; color: var(--dim); }
+.gif-head { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 40px; margin-bottom: 14px; color: var(--dim); }
+.gif-all { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+.gif-all input { width: 220px; }
+.gif-all output { min-width: 28px; color: var(--text); }
+.gif-all .btn { height: 36px; }
+#gif-make { height: calc(100vh - 276px); }
 .gif-stage.over { outline: 4px solid var(--cyan); outline-offset: -4px; }
 .gif-empty { display: grid; justify-items: center; gap: 12px; color: var(--dim); }
 .gif-empty i { font-size: 48px; }

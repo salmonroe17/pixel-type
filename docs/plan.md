@@ -96,6 +96,12 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D61 | Pixel Gif opens on a gallery of 27 original reaction loops (`src/loops.js`): 14 face reactions and 13 full-body scenes, each with a caption, drawn from the app's own characters. Clicking one opens it large with Save GIF. Converting your own GIF is the second tab. | 2026-12-31 |
 | D62 | The Convert tab loads a GIF from a pasted link (Giphy page links are turned into the GIF file) and has a Giphy search window (trending, search, More). The Giphy key is pasted in by the user and kept in the browser only; the window carries "Powered by GIPHY" as Giphy's terms ask. Giphy clips are for the user's own conversions and are not shipped with the app. | 2027-01-01 |
 | D63 | The user replaced the original loops (D61) with real Giphy GIFs: the Pixel Gif gallery shows 30 well-known ones, loaded from Giphy by id when the page opens and redrawn as pixel art in the browser (`src/giphy.js`). No GIF file is stored in the project. The search window now works without a key: it opens on a random set from a built-in list of 84 and searches that list by name; searching all of Giphy still needs the user's key. `src/loops.js` is kept but unused. | 2027-01-01 |
+| D64 | Giphy search retries a phrase that finds nothing with its main words, then its longest word. | 2027-01-01 |
+| D65 | Pixel Gif has a Saved GIFs tab: Save (a heart) on the Convert tab keeps a GIF with its pixel and colour settings in this browser; Download GIF is the export. Saved ones reopen with their settings and can be removed. | 2027-01-01 |
+| D66 | Pixel Gif has its own top bar: "PIXEL GIF" at the top left and Gallery, Convert a GIF, Saved GIFs at the top right. The footer is shared; its "Pixel Type" text leads back to the main app. | 2027-01-01 |
+| D67 | The Pixel Gif gallery has one Colours slider (2 to 64) with an Apply button that redraws every gallery GIF with that many colours, and a heart on each card that saves it to Saved GIFs as it looks there (or takes it out again). | 2027-01-01 |
+| D68 | Gallery and saved cards show the name with the heart (or bin) on the right of the same row, like Pixel Type's cards. | 2027-01-01 |
+| D69 | The 30 hand-picked GIFs are put into Saved GIFs once per browser. The gallery now shows what is trending on Giphy, 30 at a time with a More button; it needs the Giphy key and falls back to our own list of 84 without one. | 2027-01-01 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

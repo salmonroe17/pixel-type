@@ -443,6 +443,9 @@ function showView(name) {
   const shown = name === 'saved' ? 'gallery' : name;   // Saved is the gallery showing only your favourites
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
   for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
+  // Pixel Gif is its own small app: its own name and tabs in the top bar.
+  $('views').hidden = name === 'gif'; $('gif-views').hidden = name !== 'gif'; brandShown = -1;
+  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : 'Pixel Type, open the gallery');
   localStorage.setItem('pixel-type-view', name);
   $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
   $('mytext-bar').hidden = name === 'saved' || $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
@@ -451,7 +454,7 @@ function showView(name) {
   if (name === 'editor') { dirty = true; restart(); }
 }
 for (const b of $('views').children) b.onclick = () => showView(b.dataset.go);
-$('brand').onclick = () => showView('gallery');
+$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else showView('gallery'); };
 
 // ---------- playground: pixels that dodge the pointer ----------
 
@@ -1070,6 +1073,7 @@ new MutationObserver((changes) => {
 
 // The name in the top bar, drawn by the engine itself.
 const BRAND = normalize({ text: 'PIXEL TYPE', font: 'bubble', treatment: 'arcade', palette: 'arcade', anim: { in: 'none', loop: 'wave', out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width: 150, height: 22, pixel: 1, scale: 1, bg: 'transparent' });
+const BRAND_GIF = { ...BRAND, text: 'PIXEL GIF' };
 const brandFrames = clipInfo(BRAND).frames;
 let brandShown = -1;
 
@@ -1097,7 +1101,7 @@ pixelateAll(document.body);
 
 function tick(now) {
   const bf = Math.floor((now / 1000) * BRAND.fps) % brandFrames;
-  if (bf !== brandShown) { draw($('brand-canvas'), renderFrame(BRAND, bf), 150, 22); brandShown = bf; }
+  if (bf !== brandShown) { draw($('brand-canvas'), renderFrame(view === 'gif' ? BRAND_GIF : BRAND, bf), 150, 22); brandShown = bf; }
   if (view === 'icons' && detail && iconTab === 'play') iconPlay.step();
   if (view === 'illustrations') peopleStep(now);
   if (view === 'gif') gifStep(now);
@@ -1203,9 +1207,10 @@ function peopleStep(now) {
 buildPeople();
 
 // ---- Pixel Gif: any GIF redrawn as pixel art (reached from the footer) ----
-const gif = { bytes: null, name: 'pixel', small: null, art: null, cols: +localStorage.getItem('pixel-type-gif-cols') || 64, colours: +localStorage.getItem('pixel-type-gif-colours') || 16, at: 0, frame: -1, due: 0 };
-let gifTab = 'gallery', gifCards = [], gifShown = -1;
-function showGifTab() { $('gif-grid').hidden = gifTab !== 'gallery'; $('gif-make').hidden = gifTab !== 'convert'; gifShown = -1; gifFit(); }
+const gif = { src: null, kept: false, bytes: null, name: 'pixel', small: null, art: null, cols: +localStorage.getItem('pixel-type-gif-cols') || 64, colours: +localStorage.getItem('pixel-type-gif-colours') || 16, at: 0, frame: -1, due: 0 };
+let gifTab = 'gallery', gifCards = [], savedCards = [], gifShown = -1;
+let galleryColours = +localStorage.getItem('pixel-type-gif-gallery-colours') || 24;
+function showGifTab() { $('gif-gallery').hidden = gifTab !== 'gallery'; $('gif-make').hidden = gifTab !== 'convert'; $('gif-saved').hidden = gifTab !== 'saved'; $('gif-all').hidden = gifTab !== 'gallery'; if (gifTab === 'gallery' && gifCards.length) gifHearts(); gifShown = -1; gifFit(); for (const b of $('gif-views').children) b.setAttribute('aria-current', String(b.dataset.tab === gifTab)); if (gifTab === 'saved') buildSaved(); }
 function gifFit() {
   if (!gif.art) return;
   const box = $('gif-stage').getBoundingClientRect(), c = $('gif-canvas');
@@ -1222,13 +1227,14 @@ function gifConvert(reshrink) {
     gif.bytes = gif.small = gif.art = null;
     $('gif-note').textContent = e.message || 'That GIF could not be read.';
   }
-  $('gif-canvas').hidden = !gif.art; $('gif-empty').hidden = !!gif.art; $('gif-save').disabled = !gif.art;
+  $('gif-canvas').hidden = !gif.art; $('gif-empty').hidden = !!gif.art; $('gif-save').disabled = $('gif-keep').disabled = !gif.art;
   gif.frame = -1; gif.at = 0; gif.due = 0;
   gifFit();
 }
 async function gifOpen(file) {
   if (!file) return;
   gif.bytes = new Uint8Array(await file.arrayBuffer());
+  gif.src = null; gifKept(false);
   $('gif-cols-row').hidden = false;
   gif.name = file.name.replace(/\.gif$/i, '') || 'pixel';
   gifConvert(true);
@@ -1247,7 +1253,7 @@ async function gifOpenLink(text) {
     if (!res.ok) throw new Error('missing');
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (String.fromCharCode(bytes[0], bytes[1], bytes[2]) !== 'GIF') { fail('That link is not a GIF file.'); return; }
-    gif.bytes = bytes; gif.name = (url.split(/[?#]/)[0].split('/').pop() || 'pixel').replace(/\.gif$/i, '') || 'pixel';
+    gif.bytes = bytes; gif.src = url; gifKept(false); gif.name = (url.split(/[?#]/)[0].split('/').pop() || 'pixel').replace(/\.gif$/i, '') || 'pixel';
     $('gif-cols-row').hidden = false;
     gifConvert(true);
   } catch {
@@ -1329,9 +1335,121 @@ function buildGiphy() {
   $('gif-key').onkeydown = (e) => { if (e.key === 'Enter') saveKey(); };
   $('gif-key-change').onclick = () => { $('gif-key-box').hidden = false; $('gif-key').focus(); };
 }
+// Saved GIFs live in this browser only (IndexedDB). One from a link keeps the link and its settings;
+// one from a file keeps the file itself, since there is nowhere to load it from again.
+const gifBytesFrom = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+const savedRun = (mode, fn) => new Promise((ok, no) => {
+  const open = indexedDB.open('pixel-type', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('gifs', { keyPath: 'key', autoIncrement: true });
+  open.onerror = () => no(open.error);
+  open.onsuccess = () => {
+    const db = open.result, tx = db.transaction('gifs', mode), req = fn(tx.objectStore('gifs'));
+    tx.oncomplete = () => { db.close(); ok(req.result); };
+    tx.onerror = () => { db.close(); no(tx.error); };
+  };
+});
+function gifKept(on) { gif.kept = on; $('gif-keep').firstElementChild.className = on ? 'ph-fill ph-heart' : 'ph ph-heart'; }
+async function gifKeep() {
+  if (!gif.art || gif.kept) return;
+  await savedRun('readwrite', (st) => st.add({ name: gif.name, url: gif.src || null, bytes: gif.src ? null : gif.bytes, cols: gif.cols, colours: gif.colours, at: Date.now() }));
+  gifKept(true);
+}
+function gifUse(cols, colours) {
+  gif.cols = cols; gif.colours = colours;
+  $('gif-cols').value = cols; $('gif-cols-out').textContent = cols;
+}
+// One gallery card for a Giphy GIF ({ id, name }).
+function gifCard(pick) {
+  const canvas = el('canvas', { className: 'pix', width: 4, height: 3 });
+  const b = el('button', { type: 'button', className: 'gif-open' }, canvas);
+  b.setAttribute('aria-label', `Open ${pick.name}`);
+  const slug = pick.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'gif', url = giphySmall(pick.id);
+  const heart = el('button', { type: 'button', className: 'fav' }, el('i', { className: 'ph ph-heart' }));
+  const c = { pick, canvas, b, heart, url, key: null, state: 'wait', get: () => gifBytesFrom(url) };
+  c.wrap = el('div', { className: 'gif-card' }, b, el('div', { className: 'cap' }, el('span', { textContent: pick.name }), heart));
+  b.onclick = () => { if (c.state === 'ready') gifOpenBytes(c.bytes, slug, url, c.key != null); };
+  // The heart keeps this GIF in Saved GIFs as it looks here, or takes it out again.
+  heart.onclick = async () => {
+    if (c.key != null) await savedRun('readwrite', (st) => st.delete(c.key));
+    else await savedRun('readwrite', (st) => st.add({ name: slug, url, bytes: null, cols: 80, colours: galleryColours, at: Date.now() }));
+    gifHearts();
+  };
+  return c;
+}
+// Our first 30 picks are put into Saved GIFs once, so they stay when the gallery moves on.
+async function gifSeed() {
+  if (localStorage.getItem('pixel-type-gif-seeded')) return;
+  const have = new Set((await savedRun('readonly', (st) => st.getAll())).map((r) => r.url));
+  const add = GIPHY_HOME.filter((p) => !have.has(giphySmall(p.id)));
+  if (add.length) await savedRun('readwrite', (st) => { let last; add.forEach((p, i) => { last = st.add({ name: p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), url: giphySmall(p.id), bytes: null, cols: 80, colours: 24, at: Date.now() - i }); }); return last; });
+  localStorage.setItem('pixel-type-gif-seeded', '1');
+}
+// The gallery shows what is trending on Giphy right now, 30 at a time. Without a Giphy key it
+// falls back to our own list of well-known ones.
+const gallery = { offset: 0, busy: false, local: false };
+async function gifMore() {
+  if (gallery.busy) return;
+  gallery.busy = true; $('gif-grid-more').disabled = true;
+  let picks = [], more = true;
+  const key = localStorage.getItem('pixel-type-giphy-key') || '';
+  if (key && !gallery.local) {
+    try {
+      const res = await fetch(`https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(key)}&limit=30&offset=${gallery.offset}&rating=pg-13`);
+      if (!res.ok) throw new Error('giphy');
+      const body = await res.json(), list = body.data || [];
+      picks = list.filter((g) => /^[A-Za-z0-9]+$/.test(g.id || '')).map((g) => ({ id: g.id, name: (g.title || '').replace(/\s+GIF(\s+by\s+.*)?$/i, '').trim().slice(0, 28) || 'GIF' }));
+      gallery.offset += list.length;
+      more = list.length > 0 && gallery.offset < (body.pagination?.total_count ?? 0);
+    } catch { gallery.local = true; gallery.offset = 0; }
+  } else gallery.local = true;
+  if (gallery.local) {
+    const all = [...GIPHY_HOME, ...GIPHY_MORE];
+    picks = all.slice(gallery.offset, gallery.offset + 30);
+    gallery.offset += picks.length;
+    more = gallery.offset < all.length;
+  }
+  const seen = new Set(gifCards.map((c) => c.pick.id));
+  const fresh = picks.filter((p) => !seen.has(p.id) && seen.add(p.id)).map(gifCard);
+  gifCards.push(...fresh);
+  $('gif-grid').append(...fresh.map((c) => c.wrap));
+  $('gif-grid-more').hidden = !more; $('gif-grid-more').disabled = false;
+  gallery.busy = false;
+  gifHearts(); gifLoadNext();
+}
+// Fills in the hearts on the gallery from what is saved.
+async function gifHearts() {
+  const recs = await savedRun('readonly', (st) => st.getAll());
+  for (const c of gifCards) {
+    const rec = recs.find((r) => r.url === c.url);
+    c.key = rec ? rec.key : null;
+    c.heart.firstElementChild.className = rec ? 'ph-fill ph-heart' : 'ph ph-heart';
+    c.heart.setAttribute('aria-label', `${rec ? 'Remove' : 'Save'} ${c.pick.name}`);
+    c.heart.setAttribute('aria-pressed', String(!!rec));
+  }
+}
+async function buildSaved() {
+  const recs = (await savedRun('readonly', (st) => st.getAll())).sort((a, b) => b.at - a.at);
+  if (gifTab !== 'saved') return;
+  savedCards = recs.map((rec) => {
+    const canvas = el('canvas', { className: 'pix', width: 4, height: 3 });
+    const b = el('button', { type: 'button', className: 'gif-open' }, canvas);
+    b.setAttribute('aria-label', `Open ${rec.name}`);
+    const del = el('button', { type: 'button', className: 'fav' }, el('i', { className: 'ph ph-trash' }));
+    del.setAttribute('aria-label', `Remove ${rec.name}`);
+    const wrap = el('div', { className: 'gif-card' }, b, el('div', { className: 'cap' }, el('span', { textContent: rec.name }), del));
+    const c = { rec, canvas, b, state: 'wait', cols: Math.min(rec.cols, 120), colours: rec.colours, get: () => (rec.bytes ? Promise.resolve(rec.bytes) : gifBytesFrom(rec.url)) };
+    b.onclick = () => { if (c.state !== 'ready') return; gifUse(rec.cols, rec.colours); gifOpenBytes(c.bytes, rec.name, rec.url, true); };
+    del.onclick = async () => { await savedRun('readwrite', (st) => st.delete(rec.key)); buildSaved(); };
+    c.wrap = wrap;
+    return c;
+  });
+  $('gif-saved-grid').replaceChildren(...savedCards.map((c) => c.wrap));
+  $('gif-saved-none').hidden = savedCards.length > 0;
+  gifLoadNext();
+}
 // The gallery: Giphy GIFs loaded a few at a time and redrawn as pixel art.
-function gifOpenBytes(bytes, name) {
-  gif.bytes = bytes; gif.name = name; gif.small = null;
+function gifOpenBytes(bytes, name, src = null, kept = false) {
+  gif.bytes = bytes; gif.name = name; gif.small = null; gif.src = src; gifKept(kept);
   $('gif-cols-row').hidden = false;
   gifTab = 'convert'; showGifTab();
   gifConvert(true);
@@ -1340,15 +1458,16 @@ function gifOpenBytes(bytes, name) {
 let gifLoading = 0, gifStarted = false;
 function gifLoadNext() {
   while (gifLoading < 4) {
-    const c = gifCards.find((x) => x.state === 'wait');
+    const c = [...gifCards, ...savedCards].find((x) => x.state === 'wait');
     if (!c) return;
     c.state = 'busy'; gifLoading++;
-    fetch(giphySmall(c.pick.id)).then((r) => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then((buf) => {
-      c.bytes = new Uint8Array(buf);
-      c.art = reduceGif(shrinkGif(c.bytes, 80), 24);
+    c.get().then((bytes) => {
+      c.bytes = bytes;
+      c.small = shrinkGif(c.bytes, c.cols || 80);
+      c.art = reduceGif(c.small, c.colours || galleryColours);
       c.state = 'ready'; c.frame = -1; c.due = 0;
       c.canvas.width = c.art.w; c.canvas.height = c.art.h;
-    }).catch(() => { c.state = 'gone'; c.b.hidden = true; }).finally(() => { gifLoading--; gifLoadNext(); });
+    }).catch(() => { c.state = 'gone'; if (!c.rec) c.wrap.hidden = true; }).finally(() => { gifLoading--; gifLoadNext(); });
   }
 }
 function gifPaint(canvas, a, f) {
@@ -1360,9 +1479,9 @@ function gifPaint(canvas, a, f) {
   draw(canvas, data, a.w, a.h);
 }
 function gifStep(now) {
-  if (gifTab === 'gallery') {
+  if (gifTab !== 'convert') {
     if (!gifStarted) { gifStarted = true; gifLoadNext(); }
-    for (const c of gifCards) {
+    for (const c of gifTab === 'gallery' ? gifCards : savedCards) {
       if (c.state !== 'ready' || (c.frame >= 0 && now < c.due)) continue;
       c.frame = c.frame < 0 ? 0 : (c.frame + 1) % c.art.frames.length;
       c.due = Math.max(now - 200, c.due || now) + c.art.delays[c.frame];
@@ -1392,15 +1511,20 @@ function buildGif() {
     gifConvert(false);
     for (const r of refreshers) r();
   });
-  segmented($('gif-tabs'), [['gallery', 'Gallery'], ['convert', 'Convert a GIF']], () => gifTab, (v) => { gifTab = v; showGifTab(); for (const r of refreshers) r(); });
-  gifCards = GIPHY_HOME.map((pick) => {
-    const canvas = el('canvas', { className: 'pix', width: 4, height: 3 });
-    const b = el('button', { type: 'button', className: 'gif-card' }, canvas, el('span', { textContent: pick.name }));
-    const c = { pick, canvas, b, state: 'wait' };
-    b.onclick = () => { if (c.state === 'ready') gifOpenBytes(c.bytes, pick.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')); };
-    return c;
-  });
-  $('gif-grid').replaceChildren(...gifCards.map((c) => c.b));
+  for (const b of $('gif-views').children) b.onclick = () => { gifTab = b.dataset.tab; showGifTab(); };
+  $('foot-type').onclick = () => showView('gallery');
+  // One slider for the whole gallery: Apply redraws every GIF with that many colours.
+  const all = $('gif-all-colours');
+  all.value = galleryColours; $('gif-all-out').textContent = galleryColours;
+  all.oninput = () => { $('gif-all-out').textContent = all.value; };
+  $('gif-all-apply').onclick = () => {
+    galleryColours = +all.value; localStorage.setItem('pixel-type-gif-gallery-colours', galleryColours);
+    for (const c of gifCards) if (c.state === 'ready') { c.art = reduceGif(c.small, galleryColours); c.frame = -1; c.due = 0; }
+  };
+  showGifTab();
+  $('gif-grid-more').onclick = gifMore;
+  gifSeed().then(gifMore);
+  $('gif-keep').onclick = gifKeep;
   $('gif-pick').onclick = () => $('gif-file').click();
   $('gif-load').onclick = () => gifOpenLink($('gif-link').value);
   $('gif-link').onkeydown = (e) => { if (e.key === 'Enter') gifOpenLink($('gif-link').value); };

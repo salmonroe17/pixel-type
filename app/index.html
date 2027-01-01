@@ -18,6 +18,11 @@
       <button data-go="illustrations"><i class="ph ph-image"></i>Illustration</button>
       <button data-go="saved"><i class="ph ph-heart"></i>Saved</button>
     </nav>
+    <nav class="views" id="gif-views" hidden>
+      <button data-tab="gallery"><i class="ph ph-squares-four"></i>Gallery</button>
+      <button data-tab="convert"><i class="ph ph-magic-wand"></i>Convert a GIF</button>
+      <button data-tab="saved"><i class="ph ph-heart"></i>Saved GIFs</button>
+    </nav>
   </header>
 
   <div class="view gallery-view" data-view="gallery">
@@ -293,8 +298,9 @@
   </div>
 
   <div class="view icons-view" data-view="gif" hidden>
-    <div class="gif-head"><div class="filters" id="gif-tabs" role="group"></div><span class="gif-by">Powered by GIPHY</span></div>
-    <div class="gif-grid" id="gif-grid"></div>
+    <div class="gif-head"><div class="gif-all" id="gif-all"><label for="gif-all-colours">Colours</label><input type="range" id="gif-all-colours" min="2" max="64" step="1"><output id="gif-all-out"></output><button type="button" class="btn" id="gif-all-apply">Apply</button></div><span class="gif-by">Powered by GIPHY</span></div>
+    <div id="gif-gallery"><div class="gif-grid" id="gif-grid"></div><div class="gif-more-row"><button type="button" class="btn" id="gif-grid-more">More</button></div></div>
+    <div id="gif-saved" hidden><div class="gif-grid" id="gif-saved-grid"></div><div class="gif-none" id="gif-saved-none" hidden>No saved GIFs yet.</div></div>
     <div class="people" id="gif-make" hidden>
       <div class="detail-stage gif-stage" id="gif-stage">
         <canvas id="gif-canvas" class="pix" hidden></canvas>
@@ -308,7 +314,8 @@
         <button type="button" class="btn" id="gif-search-open"><i class="ph ph-magnifying-glass"></i>Search Giphy</button>
         <div class="row" id="gif-cols-row"><label for="gif-cols">Pixels</label><input type="range" id="gif-cols" min="16" max="160" step="4"><output id="gif-cols-out"></output></div>
         <div class="row"><label>Colours</label><div class="seg" id="gif-colours" role="group"></div></div>
-        <button type="button" class="btn primary" id="gif-save" disabled><i class="ph ph-download-simple"></i>Save GIF</button>
+        <button type="button" class="btn" id="gif-keep" disabled><i class="ph ph-heart"></i>Save</button>
+        <button type="button" class="btn primary" id="gif-save" disabled><i class="ph ph-download-simple"></i>Download GIF</button>
       </div>
     </div>
   </div>
@@ -335,7 +342,7 @@
   </div>
 
   <footer class="foot">
-    <span>Pixel Type</span>
+    <button type="button" id="foot-type">Pixel Type</button>
     <button type="button" id="foot-gif">Pixel Gif</button>
     <a href="https://github.com/salmonroe17/pixel-type" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i>GitHub</a>
   </footer>
