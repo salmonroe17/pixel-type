@@ -660,6 +660,8 @@ const FILTERS = [['looks', 'Looks'], ['fonts', 'Fonts'], ['styles', 'Styles'], [
 const PAGE = 24;
 const FAV_KEY = 'pixel-type-favourites';
 let filter = localStorage.getItem('pixel-type-filter') || 'looks';
+// How readable a generated look must be (0 turns the check off); see readability in engine.js.
+let minContrast = localStorage.getItem('pixel-type-contrast') === null ? 50 : Number(localStorage.getItem('pixel-type-contrast'));
 let seed = Number(localStorage.getItem('pixel-type-seed')) || 0;   // changes on Refresh
 let favs = [];
 try { favs = JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch { /* none saved */ }
@@ -667,20 +669,53 @@ let cards = [];   // { canvas, spec, W, H, frames, playing, shown }
 let source = null;
 segmented($('filters'), FILTERS, () => filter, (v) => { filter = v; localStorage.setItem('pixel-type-filter', v); for (const r of refreshers) r(); buildGallery(); });
 
+// The second row of filters, for the views with the most cards. Each card carries a `kind`.
+const SCENE_KIND = {
+  space: 'planets ringed alien blackhole galaxy battle asteroids earthrise nebula twinsuns wormhole comet orrery ufos supernova station moonbase launch spacewalk eclipse constellations pulsar binary gasgiant mars mothership limb shattered telescopes crescent hypergrid',
+  water: 'ocean icebergs waves palms beach lighthouse island waterfall pier reef seastacks sails surf huts kelp moonbeach whale lake river pond',
+  city: 'city towers neon bridge rooftops waterfront fair stage floor',
+  castles: 'pyramids castle keep fortress spires ruins ziggurat',
+};
+const sceneKind = (id) => Object.keys(SCENE_KIND).find((k) => SCENE_KIND[k].split(' ').includes(id)) || 'nature';
+const COLOUR_KIND = { warm: 'arcade gold lava cherry hot cream peach royal', pink: 'bubblegum sunset candy grape', cool: 'cyber ocean ice soda', green: 'mint lime forest handheld toxic', neutral: 'mono slate paper' };
+const colourKind = (id) => Object.keys(COLOUR_KIND).find((k) => COLOUR_KIND[k].split(' ').includes(id)) || 'warm';
+const SUBS = {
+  scenes: [['all', 'All'], ['nature', 'Nature'], ['water', 'Water'], ['space', 'Space'], ['city', 'City'], ['castles', 'Castles'], ['skies', 'Skies'], ['effects', 'Effects']],
+  colours: [['all', 'All'], ['warm', 'Warm'], ['pink', 'Pink and purple'], ['cool', 'Cool'], ['green', 'Green'], ['neutral', 'Neutral'], ['gradients', 'Sky gradients']],
+};
+const sub = { scenes: localStorage.getItem('pixel-type-sub-scenes') || 'all', colours: localStorage.getItem('pixel-type-sub-colours') || 'all' };
+function buildSubFilters() {
+  for (const mode of Object.keys(SUBS)) {
+    const all = galleryItems(mode, true);
+    // Each button shows how many cards it holds.
+    const options = SUBS[mode].map(([id, label]) => [id, `${label} ${id === 'all' ? all.length : all.filter((x) => x.kind === id).length}`]);
+    segmented($(`sub-${mode}`), options, () => sub[mode], (v) => { sub[mode] = v; localStorage.setItem(`pixel-type-sub-${mode}`, v); for (const r of refreshers) r(); buildGallery(); });
+  }
+}
+const showSubFilters = () => { for (const mode of Object.keys(SUBS)) $(`sub-${mode}`).hidden = filter !== mode; };
+
 // Each item: a name, the settings it shows, the editor tab to open, and whether it plays without hovering.
-function galleryItems(mode) {
+function galleryItems(mode, everything) {
+  const list = allItems(mode);
+  return everything || !SUBS[mode] || sub[mode] === 'all' ? list : list.filter((x) => x.kind === sub[mode]);
+}
+function allItems(mode) {
   const title = (n) => n[0] + n.slice(1).toLowerCase();
   if (mode === 'saved') return favs.map((f) => ({ name: f.name, tab: f.tab, spec: f.spec, keepText: true }));
   if (mode === 'looks') return LOOKS.map(lookItem);
   if (mode === 'fonts') return FONT_LIST.map((f) => ({ name: title(f.name), tab: 'text', spec: { ...state, font: f.id, text: f.sample || title(f.name), kicker: '', sub: '', scale: sensibleScale(f.id, state.pixel) } }));
   if (mode === 'styles') return TREATMENT_LIST.map((t) => ({ name: t.name, tab: 'look', spec: { ...state, treatment: t.id } }));
-  if (mode === 'colours') return PALETTE_LIST.map((p) => ({ name: p.name, tab: 'look', spec: { ...state, palette: p.id } }));
+  if (mode === 'colours') return [
+    ...PALETTE_LIST.map((p) => ({ name: p.name, tab: 'look', kind: colourKind(p.id), spec: { ...state, palette: p.id } })),
+    ...SKY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', kind: 'gradients', spec: { ...state, decor: [], bg: isHex(state.bg) ? state.bg : '#1a1433', scenery: 'none', fx: [], sky: x.id } })),
+  ];
   if (mode === 'scenes') {
+    // A sky or effect card shows that one thing alone, so the scenery you have on is not repeated on every card.
     const base = { ...state, decor: [], bg: isHex(state.bg) ? state.bg : '#1a1433' };
     return [
-      ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', spec: { ...base, scenery: x.id, sky: state.sky === 'none' ? 'dusk' : state.sky } })),
-      ...FX_LIST.map((x) => ({ name: x.name, tab: 'scene', auto: true, spec: { ...base, fx: [x.id], anim: { in: 'none', loop: 'none', out: 'none' } } })),
-      ...SKY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', spec: { ...base, sky: x.id } })),
+      ...SCENERY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', kind: sceneKind(x.id), spec: { ...base, scenery: x.id, sky: state.sky === 'none' ? 'dusk' : state.sky } })),
+      ...FX_LIST.map((x) => ({ name: x.name, tab: 'scene', kind: 'effects', auto: true, spec: { ...base, scenery: 'none', fx: [x.id], anim: { in: 'none', loop: 'none', out: 'none' } } })),
+      ...SKY_LIST.filter((x) => x.id !== 'none').map((x) => ({ name: x.name, tab: 'scene', kind: 'skies', spec: { ...base, scenery: 'none', fx: [], sky: x.id } })),
     ];
   }
   if (mode === 'motion') return [
@@ -697,7 +732,7 @@ function gallerySource(mode) {
   const rand = seeded(seed * 7919 + 13);
   let list = galleryItems(mode);
   if (seed && mode !== 'saved') { list = [...list]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } }
-  const endless = mode === 'looks' ? () => lookItem(mixLook(rand)) : null;
+  const endless = mode === 'looks' ? () => lookItem(mixLook(rand, minContrast)) : null;
   let i = 0, n = 0;
   return {
     next(count) {
@@ -854,6 +889,7 @@ function buildGallery() {
   stale.gallery = false;
   galleryFor = view;
   const mode = view === 'saved' ? 'saved' : filter;
+  showSubFilters();
   source = gallerySource(mode);
   cards = [];
   if (mode !== 'saved') buildHero();
@@ -865,6 +901,12 @@ $('more').onclick = addPage;
 $('refresh').onclick = () => {
   seed = 1 + Math.floor(Math.random() * 1e9);
   localStorage.setItem('pixel-type-seed', String(seed));
+  buildGallery();
+};
+$('contrast').value = minContrast;
+$('contrast').onchange = () => {
+  minContrast = Number($('contrast').value);
+  localStorage.setItem('pixel-type-contrast', String(minContrast));
   buildGallery();
 };
 
@@ -945,6 +987,7 @@ $('play').onclick = () => {
 $('restart').onclick = restart;
 $('scrub').oninput = (e) => { playing = false; setPlayIcon(); scrubTo = Number(e.target.value); };
 
+buildSubFilters();
 for (const r of refreshers) r();
 showTab(localStorage.getItem('pixel-type-tab') || 'text');
 // An address ending in ?view=icons (or editor, saved, gallery) opens on that view,

@@ -29,10 +29,13 @@
     <div class="gallery-tools" id="gallery-tools">
       <div class="filters" id="filters" role="group"></div>
       <div class="tools">
+        <div class="contrast"><label for="contrast">Contrast</label><input type="range" id="contrast" min="0" max="70" step="5"></div>
         <button class="btn" id="mytext-toggle" aria-expanded="false"><i class="ph ph-textbox"></i><span>Your text</span></button>
         <button class="btn" id="refresh"><i class="ph ph-arrows-clockwise"></i><span>Refresh</span></button>
       </div>
     </div>
+    <div class="filters sub" id="sub-scenes" role="group" hidden></div>
+    <div class="filters sub" id="sub-colours" role="group" hidden></div>
     <div class="mytext-bar" id="mytext-bar" hidden>
       <input type="text" id="mytext" class="plain" maxlength="40" placeholder="Your text" spellcheck="false" autocomplete="off" aria-label="Your text">
       <button class="btn primary" id="mytext-save"><i class="ph ph-floppy-disk"></i><span>Save</span></button>

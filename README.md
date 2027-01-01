@@ -17,7 +17,7 @@ out with a see-through background, so there is nothing to cut out in your editor
 - 24 fonts, 16 styles and 24 colour sets, plus 3D and isometric depth.
 - **Export as layers** saves the background, the illustrations and the text as three separate clips that line up when stacked.
 - Each title animates in, holds and animates out. You choose how, and for how long.
-- A scene can sit behind the words: 30 skies, 67 kinds of scenery and 24 moving effects.
+- A scene can sit behind the words: 30 skies, 92 kinds of scenery and 24 moving effects.
 
 ## <img src="docs/images/icons/gallery.svg" width="32" align="absmiddle" alt=""> Shows your words in every look at once
 

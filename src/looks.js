@@ -1,6 +1,6 @@
 // Recommended looks: ready-made combinations of font, style, colours, motion
 // and sometimes an icon. `mixLook` makes endless new ones from the same parts.
-import { FONTS, FONT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, ICON_LIST, PICTURE_LIST } from './engine.js';
+import { readability, FONTS, FONT_LIST, PALETTE_LIST, IN_LIST, LOOP_LIST, SKY_LIST, SCENERY_LIST, FX_LIST, ICON_LIST, PICTURE_LIST } from './engine.js';
 // The gallery shows them; `node render.js --preset
 // "<name>"` renders one. Anything left out takes the default (engine.js).
 const L = (name, text, font, treatment, palette, into, loop, more = {}) =>
@@ -89,6 +89,33 @@ export const LOOKS = [
   L('Anyone there', 'ANYONE THERE', 'wire', 'shadow', 'mint', 'typewriter', 'none', S('night', 'telescopes', ['twinkle'], { sub: 'LEFT ON READ BY ALIENS' })),
   L('Sleep mode', 'Sleep Mode', 'gummy', 'outline', 'cream', 'rise', 'wave', S('night', 'crescent', ['twinkle'], { sub: 'five more minutes' })),
   L('Hyperspace', 'HYPERSPACE', 'melody', 'gradient', 'cyber', 'zoom', 'pulse', S('midnight', 'hypergrid', [], { sub: 'ARE WE THERE YET' })),
+  // More nature, water and city.
+  L('Leaf pile', 'LEAF PILE', 'brick', 'outline', 'paper', 'drop', 'bob', S('peach', 'autumn', [], { sub: 'JUMP IN, NO REGRETS' })),
+  L('Panda mode', 'PANDA MODE', 'anvil', 'block', 'paper', 'stamp', 'none', S('mint', 'bamboo', [], { sub: 'EAT, NAP, REPEAT' })),
+  L('Spring break', 'Spring Break', 'gummy', 'outline', 'cherry', 'pop', 'wave', S('day', 'blossom', [], { sub: 'allergies unlocked' })),
+  L('Sunny side', 'SUNNY SIDE', 'brick', 'block', 'royal', 'drop', 'bob', S('day', 'sunflowers', [], { sub: 'ALWAYS FACING THE SNACKS' })),
+  L('Harvest', 'HARVEST', 'saloon', 'shadow', 'lava', 'wipe', 'none', S('day', 'wheat', [], { sub: 'FARMING SIM, 400 HOURS' })),
+  L('Welcome to the jungle', 'JUNGLE', 'anvil', 'block', 'gold', 'drop', 'none', S('jungle', 'jungle', [], { kicker: 'WELCOME TO THE', sub: 'WE HAVE BUGS' })),
+  L('River trip', 'River Trip', 'diner', 'shadow', 'gold', 'wipe', 'float', S('day', 'river', [], { sub: 'follow the river, ignore the plot' })),
+  L('Frog life', 'FROG LIFE', 'gummy', 'outline', 'lime', 'pop', 'bob', S('dawn', 'pond', [], { sub: 'ONE PAD, NO RENT' })),
+  L('Snowed in', 'SNOWED IN', 'brick', 'block', 'cherry', 'drop', 'none', S('ice', 'winter', [], { sub: 'MORE TIME TO PLAY' })),
+  L('Shroom town', 'SHROOM TOWN', 'brick', 'block', 'gold', 'stamp', 'pulse', S('grape', 'mushrooms', [], { sub: 'DO NOT EAT THE BLUE ONE' })),
+  L('Northern lights', 'Northern Lights', 'diner', 'shadow', 'gold', 'dissolve', 'shimmer', S('night', 'northern', [], { sub: 'worth the frozen toes' })),
+  L('Last light', 'LAST LIGHT', 'anvil', 'block', 'royal', 'wipe', 'none', S('coral', 'pier', [], { sub: 'ONE MORE PHOTO' })),
+  L('Reef run', 'REEF RUN', 'gummy', 'outline', 'gold', 'pop', 'wave', S('day', 'reef', [], { sub: 'HOLD YOUR BREATH' })),
+  L('Cliff notes', 'CLIFF NOTES', 'anvil', 'block', 'lava', 'drop', 'none', S('day', 'seastacks', [], { sub: 'MIND THE EDGE' })),
+  L('Smooth sailing', 'Smooth Sailing', 'diner', 'shadow', 'cherry', 'wipe', 'float', S('day', 'sails', [], { sub: 'famous last words' })),
+  L('Wipeout', 'SURFS UP', 'turbo', 'shadow', 'lava', 'slide', 'wave', S('day', 'surf', [], { sub: 'WIPEOUT IN 3, 2, 1' })),
+  L('Out of office', 'OUT OF OFFICE', 'brick', 'outline', 'cherry', 'drop', 'bob', S('day', 'huts', [], { sub: 'REPLIES NEVER' })),
+  L('Deep dive', 'DEEP DIVE', 'anvil', 'block', 'gold', 'drop', 'float', S('day', 'kelp', [], { sub: 'A 4 HOUR VIDEO ESSAY' })),
+  L('Low tide', 'Low Tide', 'diner', 'shadow', 'gold', 'dissolve', 'shimmer', S('night', 'moonbeach', [], { sub: 'shoes full of sand' })),
+  L('Whale hello', 'WHALE HELLO', 'gummy', 'outline', 'gold', 'pop', 'float', S('day', 'whale', [], { sub: 'BIG FRIEND INCOMING' })),
+  L('Neon nights', 'NEON NIGHTS', 'brick', 'block', 'ice', 'flicker', 'none', S('midnight', 'neon', [], { sub: 'OPEN TILL LATE' })),
+  L('Rush hour', 'RUSH HOUR', 'anvil', 'block', 'gold', 'slide', 'none', S('dusk', 'bridge', [], { sub: 'ARRIVING NEVER' })),
+  L('Laundry day', 'Laundry Day', 'gummy', 'outline', 'paper', 'pop', 'bob', S('sunrise', 'rooftops', [], { sub: 'one sock is missing' })),
+  L('City lights', 'CITY LIGHTS', 'anvil', 'block', 'hot', 'wipe', 'shimmer', S('night', 'waterfront', [], { sub: 'NOBODY IS ASLEEP' })),
+  L('Fun fair', 'FUN FAIR', 'brick', 'block', 'gold', 'stamp', 'bob', S('dusk', 'fair', [], { sub: 'THE GAMES ARE RIGGED' })),
+
   // Mountains, grass and sunsets.
   L('Summit', 'SUMMIT', 'anvil', 'block', 'gold', 'drop', 'none', S('day', 'alps', [], { sub: 'FORGOT THE FLAG' })),
   L('Far away', 'Far Away', 'vogue', 'shadow', 'cream', 'dissolve', 'shimmer', S('dusk', 'ridges', [], { sub: 'the quest marker lied' })),
@@ -178,7 +205,27 @@ export function seeded(seed) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-export function mixLook(rand) {
+// `minContrast` (0 to 100, see readability in engine.js) keeps the words readable: a look that
+// scores under it is recoloured, then outlined, until it passes or the best try is kept.
+export function mixLook(rand, minContrast = 0) { return readable(mixOne(rand), minContrast, rand); }
+// Returns the look, or a recoloured copy of it when its words score under `min`. The same look
+// and `min` always give the same answer unless a `rand` is passed.
+export function readable(look, min, rand) {
+  if (!min || !look.sky || look.sky === 'none') return look;
+  let best = look, score = readability(look);
+  if (score >= min) return look;
+  const roll = rand || seeded([...look.name].reduce((n, ch) => n * 31 + ch.charCodeAt(0) | 0, 7));
+  const order = PALETTE_LIST.map((p) => [roll(), p.id]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  for (const treatment of [look.treatment, 'outline', 'shadow']) {
+    for (const palette of order.slice(0, 7)) {
+      const tryIt = { ...look, treatment: look.depth ? look.treatment : treatment, palette }, s = readability(tryIt);
+      if (s > score) { best = tryIt; score = s; }
+      if (score >= min) return best;
+    }
+  }
+  return best;
+}
+function mixOne(rand) {
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const font = pick(FONT_LIST), lower = !!font.glyphs.a;
   const shape = SCRIPTS.has(font.id) ? titleCase : !lower || rand() < 0.6 ? (t) => t.toUpperCase() : titleCase;

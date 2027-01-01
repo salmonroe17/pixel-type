@@ -1,6 +1,6 @@
 # Pixel Type: plan
 
-**Status:** 2026-12-31. 24 fonts, 137 recommended looks plus endless generated ones, 30 skies, 67 kinds of scenery, 24 effects, 311 icons in coloured versions and 12 pictures built. The gallery has a cartridge hero, favourites, refresh, view more and your-own-text. 2 questions open.
+**Status:** 2026-12-31. 24 fonts, 162 recommended looks plus endless generated ones, 30 skies, 92 kinds of scenery, 24 effects, 311 icons in coloured versions and 12 pictures built. The gallery has a cartridge hero, favourites, refresh, view more and your-own-text. 2 questions open.
 
 ## Summary
 
@@ -80,6 +80,9 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D45 | Layered export: background (sky, scenery, pattern, effects), illustrations (scattered icons and pictures) and text (words, small lines, the icon beside them) as separate full-size clips in one folder. Blank layers are left out. In the Output tab and `--layers` | 2026-12-31 |
 | D46 | Scenery without clouds: 33 new kinds (8 mountains, grass and sunsets; 16 space; 4 water; 5 castles and old stones) and 2 effects (stars flying by, meteor shower). 33 new looks use them, and the 5 cloud looks moved to other scenery. Cloud banks stays as one choice in the editor | 2026-12-31 |
 | D47 | 14 more space scenes (30 in all): rocket launch, spacewalk, eclipse, constellations, pulsar, binary star, gas giant, red planet, mothership, sunrise from orbit, shattered planet, radio telescopes, crescent moon, hyperspace. One look each | 2026-12-31 |
+| D48 | 25 more scenes for nature (autumn woods, bamboo, cherry blossom, sunflowers, wheat, jungle, river, lily pond, snowy woods, mushrooms, northern lights), water (pier, reef, sea stacks, sailboats, surf, lagoon huts, kelp, moonlit beach, whale) and city (neon street, bridge, rooftops, waterfront, funfair), each with a look. The striped lawn moves and the mothership was redrawn | 2026-12-31 |
+| D49 | Generated looks must be readable: `readability` in the engine scores the words against what is behind them (0 to 100, not WCAG), and `mixLook` recolours a look that scores under the gallery's Contrast slider (default 50) | 2026-12-31 |
+| D50 | The Scenes and Colours views get a second row of filters: scenes by kind, colours by kind | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

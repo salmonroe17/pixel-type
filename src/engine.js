@@ -341,6 +341,48 @@ export function visibleLayers(spec) {
   return layersOf(spec).filter((id) => id === 'text' || !blank(id));
 }
 
+// How easy the words are to read against what is behind them, 0 to 100. Every text pixel is
+// compared with the background pixel under it (in OKLab, so a hue change counts as well as
+// light and dark); background that looks like the text right around the words counts against it.
+const toLab = (r, g, b) => {
+  const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const R = f(r), G = f(g), B = f(b);
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), q = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q];
+};
+export function readability(spec) {
+  const s = normalize(spec), { W, H } = clipInfo(s);
+  const text = renderStill(s, 'text'), back = renderStill(s, 'background'), art = renderStill(s, 'illustrations');
+  const under = (o) => (art[o + 3] ? art : back);
+  const ds = []; let n = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; const mean = [0, 0, 0];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4;
+    if (!text[o + 3]) continue;
+    const u = under(o);
+    if (!u[o + 3]) continue;   // nothing behind it (a see-through clip), so nothing to clash with
+    const a = toLab(text[o], text[o + 1], text[o + 2]), b = toLab(u[o], u[o + 1], u[o + 2]);
+    ds.push(Math.hypot((a[0] - b[0]) * 1.3, a[1] - b[1], a[2] - b[2])); n++;
+    mean[0] += a[0]; mean[1] += a[1]; mean[2] += a[2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (!n) return 100;
+  for (let i = 0; i < 3; i++) mean[i] /= n;
+  // Clutter: how much of the space between and around the letters looks like the letters.
+  let near = 0, like = 0;
+  for (let y = Math.max(0, y0 - 2); y <= Math.min(H - 1, y1 + 2); y++) for (let x = Math.max(0, x0 - 2); x <= Math.min(W - 1, x1 + 2); x++) {
+    const o = (y * W + x) * 4;
+    if (text[o + 3]) continue;
+    const u = under(o), b = toLab(u[o], u[o + 1], u[o + 2]);
+    near++; if (Math.hypot((mean[0] - b[0]) * 1.3, mean[1] - b[1], mean[2] - b[2]) < 0.16) like++;
+  }
+  // Judged on the weaker half of the letters, so words half over a clashing patch do not pass on the other half.
+  ds.sort((p, q) => p - q);
+  let sum = 0; const half = Math.max(1, n >> 1);
+  for (let i = 0; i < half; i++) sum += ds[i];
+  const contrast = Math.min(1, sum / half / 0.42), clutter = near ? like / near : 0;
+  return Math.round(100 * contrast * (1 - Math.min(1, clutter * 1.6)));
+}
+
 // A still of the text fully on screen, for thumbnails.
 export function renderStill(spec, only) {
   return renderFrame({ ...spec, timing: { in: 0, hold: 1, out: 0 }, anim: { in: 'none', loop: 'none', out: 'none' } }, 0, only);
