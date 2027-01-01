@@ -3,14 +3,24 @@ import { spawnSync } from 'node:child_process';
 import { FONT_LIST, ICON_LIST, renderStill, clipInfo } from '../src/engine.js';
 import { ICON_PROBLEMS } from '../src/icons.js';
 import { PICTURE_PROBLEMS, PICTURE_LIST } from '../src/pictures.js';
+import { topicProblems } from '../src/icon-topics.js';
+import { UI_PAGES, UI_THEMES, renderUi } from '../src/ui.js';
 
 let bad = 0;
 for (const f of FONT_LIST) for (const p of f.problems) { console.log('PROBLEM', p); bad++; }
 for (const p of ICON_PROBLEMS) { console.log('PROBLEM', p); bad++; }
 for (const i of ICON_LIST) if (!i.bm) { console.log('PROBLEM', `icon ${i.id} did not load`); bad++; }
+for (const p of topicProblems(ICON_LIST.map((i) => i.id))) { console.log('PROBLEM', p); bad++; }
 console.log(`icons: ${ICON_LIST.length}`);
 for (const p of PICTURE_PROBLEMS) { console.log('PROBLEM', p); bad++; }
 console.log(`pictures: ${PICTURE_LIST.length}`);
+// Pixel UI: every piece must draw in every theme, all the way round its loop.
+let pieces = 0;
+for (const page of UI_PAGES) for (const item of page.pieces) {
+  pieces++;
+  try { for (const th of UI_THEMES) for (let f = 0; f < 300; f += 3) renderUi(item, f, th); } catch (e) { console.log('PROBLEM', `Pixel UI ${page.id} / ${item.name}: ${e.message}`); bad++; }
+}
+console.log(`pixel ui: ${pieces} pieces on ${UI_PAGES.length} pages, ${UI_THEMES.length} themes`);
 console.log(bad ? `${bad} font problems` : `fonts ok: ${FONT_LIST.map((f) => `${f.id} (${Object.keys(f.glyphs).length})`).join(', ')}`);
 
 const out = process.argv[2];

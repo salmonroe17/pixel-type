@@ -1,6 +1,7 @@
 // Web copy only: makes a clip inside the browser, with ffmpeg compiled for the web.
 import { renderFrame, renderStill, clipInfo, normalize } from '/src/engine.js';
 import { ffmpegArgs } from '/src/export-args.js';
+import { uiClip } from '/src/ui-export.js';
 import createCore from '/vendor/ffmpeg/ffmpeg-core.js';
 
 let core;
@@ -10,23 +11,33 @@ async function load() {
   core = await createCore({ mainScriptUrlOrBlob: `${at('ffmpeg-core.js')}#${btoa(JSON.stringify({ wasmURL: at('ffmpeg-core.wasm') }))}` });
 }
 
-self.onmessage = async ({ data: { spec, format, only } }) => {
+self.onmessage = async ({ data: { spec, format, only, ui } }) => {
   try {
     if (!core) await load();
-    const s = normalize(spec);
-    // MP4 cannot be see-through, so a see-through clip goes out on green instead.
-    if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
-    // A see-through layer has the same problem in MP4, and gets the same answer.
-    const onGreen = format === 'mp4' && only && (only !== 'background' || s.bg === 'green');
-    const info = clipInfo(s);
-    const frames = format === 'still' ? 1 : info.frames;
+    let info, frames, frameAt;
+    if (ui) {
+      // One Pixel UI piece. MP4 cannot be see-through, so a see-through piece goes out on green instead.
+      const clip = uiClip(format === 'mp4' && (ui.bg || 'transparent') === 'transparent' ? { ...ui, bg: 'green' } : ui);
+      info = clip.info;
+      frames = format === 'still' ? 1 : info.frames;
+      frameAt = (f) => clip.frame(format === 'still' ? clip.still : f);
+    } else {
+      const s = normalize(spec);
+      // MP4 cannot be see-through, so a see-through clip goes out on green instead.
+      if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
+      // A see-through layer has the same problem in MP4, and gets the same answer.
+      const onGreen = format === 'mp4' && only && (only !== 'background' || s.bg === 'green');
+      info = clipInfo(s);
+      frames = format === 'still' ? 1 : info.frames;
+      frameAt = (f) => {
+        const px = format === 'still' ? renderStill(s, only) : renderFrame(s, f, only);
+        if (onGreen) for (let o = 0; o < px.length; o += 4) if (!px[o + 3]) { px[o] = 0; px[o + 1] = 255; px[o + 2] = 0; px[o + 3] = 255; }
+        return px;
+      };
+    }
     const size = info.W * info.H * 4;
     const raw = new Uint8Array(size * frames);
-    for (let f = 0; f < frames; f++) {
-      const px = format === 'still' ? renderStill(s, only) : renderFrame(s, f, only);
-      if (onGreen) for (let o = 0; o < px.length; o += 4) if (!px[o + 3]) { px[o] = 0; px[o + 1] = 255; px[o + 2] = 0; px[o + 3] = 255; }
-      raw.set(new Uint8Array(px.buffer, px.byteOffset, size), f * size);
-    }
+    for (let f = 0; f < frames; f++) { const px = frameAt(f); raw.set(new Uint8Array(px.buffer, px.byteOffset, size), f * size); }
     const log = [];
     core.setLogger(({ message }) => log.push(message));
     core.FS.writeFile('/in.raw', raw);

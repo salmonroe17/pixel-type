@@ -8,11 +8,11 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; }
 const write = (list) => localStorage.setItem(KEY, JSON.stringify(list.sort((a, b) => a.id.localeCompare(b.id))));
 
 let worker;
-const render = (spec, format, only) => new Promise((resolve, reject) => {
+const render = (spec, format, only, ui) => new Promise((resolve, reject) => {
   worker ??= new Worker(new URL('/app/web-worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.files));
   worker.onerror = () => { worker = null; reject(new Error('the exporter could not start')); };
-  worker.postMessage({ spec, format, only });
+  worker.postMessage({ spec, format, only, ui });
 });
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -53,6 +53,14 @@ function download(name, blob) {
 }
 
 async function answer(url, method, body) {
+  if (url.pathname === '/api/export' && body.ui) {
+    const name = slugOf(`${body.ui.name}-${body.ui.look?.theme || 'pixel-ui'}`) || 'pixel-ui';
+    const files = await render(null, body.format, undefined, body.ui);
+    const saved = body.format === 'png'
+      ? download(`${name}.zip`, zip(files.map((f) => ({ ...f, name: `${name}/${f.name}` }))))
+      : download(`${name}.${body.format === 'still' ? 'png' : body.format}`, new Blob([files[0].data], { type: TYPES[body.format] }));
+    return { file: `your downloads as ${saved}` };
+  }
   if (url.pathname === '/api/export') {
     const name = slugOf(`${body.spec.text}-${body.spec.font}`) || 'clip';
     if (body.layers) {

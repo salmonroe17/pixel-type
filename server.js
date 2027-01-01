@@ -3,7 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { exportClip, exportLayers } from './src/export-node.js';
+import { exportClip, exportLayers, exportUi } from './src/export-node.js';
 import { listPresets, savePreset, deletePreset, exportAll } from './src/presets-node.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +23,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/export') {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { spec, format, layers } = JSON.parse(body);
+      const { spec, format, layers, ui } = JSON.parse(body);
+      if (ui) {
+        // Rendered before the answer starts, so a bad request still comes back as an error.
+        const r = await exportUi(ui, format, path.join(ROOT, 'exports'));
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ ...r, file: path.relative(ROOT, r.file) }));
+      }
       res.writeHead(200, { 'content-type': 'application/json' });
       if (layers) {
         const r = await exportLayers(spec, format, path.join(ROOT, 'exports'));

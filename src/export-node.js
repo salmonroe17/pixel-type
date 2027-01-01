@@ -4,22 +4,10 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { renderFrame, renderStill, clipInfo, normalize, visibleLayers, LAYERS } from './engine.js';
 import { FORMATS, ffmpegArgs, slugOf } from './export-args.js';
+import { uiClip } from './ui-export.js';
 
-// `only` exports one layer (see LAYERS in engine.js) in place of the whole clip.
-export async function exportClip(spec, format = 'mov', outDir = 'exports', name, only) {
-  if (!FORMATS[format]) throw new Error(`Unknown format "${format}". Use mov, mp4, gif, png or still.`);
-  const s = normalize(spec);
-  // MP4 cannot be see-through, so a see-through clip goes out on green instead.
-  if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
-  // A see-through layer has the same problem in MP4, and gets the same answer.
-  const onGreen = format === 'mp4' && only && (only !== 'background' || s.bg === 'green');
-  const info = clipInfo(s);
-
-  const slug = slugOf(name || `${s.text}-${s.font}`) || 'clip';
-  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
-  mkdirSync(outDir, { recursive: true });
-  // A named clip keeps exactly that name; others get a time stamp.
-  const base = name ? slug : `${slug}-${stamp}`;
+// Pipes frames into ffmpeg and gives back the file (or, for PNG frames, the folder) it wrote.
+async function pipeFrames(info, format, outDir, base, frames, frameAt) {
   let target = path.join(outDir, `${base}.${format === 'still' ? 'png' : format}`);
   let shown = target;
   if (format === 'png') {
@@ -37,15 +25,49 @@ export async function exportClip(spec, format = 'mov', outDir = 'exports', name,
   });
   ff.stdin.on('error', () => {}); // ffmpeg's own error is reported through "close"
 
-  const frames = format === 'still' ? 1 : info.frames;
   for (let f = 0; f < frames; f++) {
-    const px = format === 'still' ? renderStill(s, only) : renderFrame(s, f, only);
-    if (onGreen) for (let o = 0; o < px.length; o += 4) if (!px[o + 3]) { px[o] = 0; px[o + 1] = 255; px[o + 2] = 0; px[o + 3] = 255; }
-    const buf = Buffer.from(px.buffer);
+    const px = frameAt(f);
+    const buf = Buffer.from(px.buffer, px.byteOffset, px.byteLength);
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
   await done;
+  return shown;
+}
+
+// One Pixel UI piece as a clip. `spec` is described in ui-export.js.
+export async function exportUi(spec, format = 'mov', outDir = 'exports') {
+  if (!FORMATS[format]) throw new Error(`Unknown format "${format}". Use mov, mp4, gif, png or still.`);
+  // MP4 cannot be see-through, so a see-through piece goes out on green instead.
+  const clip = uiClip(format === 'mp4' && (spec.bg || 'transparent') === 'transparent' ? { ...spec, bg: 'green' } : spec);
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
+  mkdirSync(outDir, { recursive: true });
+  const frames = format === 'still' ? 1 : clip.info.frames;
+  const file = await pipeFrames(clip.info, format, outDir, `${clip.slug}-${stamp}`, frames, (f) => clip.frame(format === 'still' ? clip.still : f));
+  return { file, frames, seconds: format === 'still' ? 0 : clip.info.duration };
+}
+
+// `only` exports one layer (see LAYERS in engine.js) in place of the whole clip.
+export async function exportClip(spec, format = 'mov', outDir = 'exports', name, only) {
+  if (!FORMATS[format]) throw new Error(`Unknown format "${format}". Use mov, mp4, gif, png or still.`);
+  const s = normalize(spec);
+  // MP4 cannot be see-through, so a see-through clip goes out on green instead.
+  if (format === 'mp4' && s.bg === 'transparent') s.bg = 'green';
+  // A see-through layer has the same problem in MP4, and gets the same answer.
+  const onGreen = format === 'mp4' && only && (only !== 'background' || s.bg === 'green');
+  const info = clipInfo(s);
+
+  const slug = slugOf(name || `${s.text}-${s.font}`) || 'clip';
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(4, 14);
+  mkdirSync(outDir, { recursive: true });
+  // A named clip keeps exactly that name; others get a time stamp.
+  const base = name ? slug : `${slug}-${stamp}`;
+  const frames = format === 'still' ? 1 : info.frames;
+  const shown = await pipeFrames(info, format, outDir, base, frames, (f) => {
+    const px = format === 'still' ? renderStill(s, only) : renderFrame(s, f, only);
+    if (onGreen) for (let o = 0; o < px.length; o += 4) if (!px[o + 3]) { px[o] = 0; px[o + 1] = 255; px[o + 2] = 0; px[o + 3] = 255; }
+    return px;
+  });
   return { file: shown, frames, seconds: format === 'still' ? 0 : info.duration };
 }
 

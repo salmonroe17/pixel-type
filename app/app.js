@@ -1,8 +1,10 @@
 import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
-import { shrinkGif, reduceGif, writeGif } from '/src/gif.js';
+import { shrinkGif, reduceGif, writeGif, GIF_SHAPES, GIF_TINTS } from '/src/gif.js';
 import { GIPHY_HOME, GIPHY_MORE, giphySmall } from '/src/giphy.js';
 import { drawShot, CINE_W, CINE_H, CINE_FPS, CINE_DEFAULTS, CINE_MOODS } from '/src/cinema.js';
 import { drawRain, RAIN_DEFAULTS, RAIN_GRADES } from '/src/cinema-rain.js';
+import { ICON_TOPICS, iconTopic } from '/src/icon-topics.js';
+import { UI_NAV, UI_PAGES, UI_THEMES, UI_THEME, UI_FPS, renderUi, lookTheme, uiLabels, UI_DISPLAY_FONTS, UI_HEAD_FONTS, UI_BORDERS, UI_SHADOWS } from '/src/ui.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -440,14 +442,14 @@ loadPresets();
 
 let view = 'gallery', galleryFor = '';
 function showView(name) {
-  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema'].includes(name)) name = 'editor';
+  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema', 'ui'].includes(name)) name = 'editor';
   view = name;
   const shown = name === 'saved' ? 'gallery' : name;   // Saved is the gallery showing only your favourites
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
   for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
   // Pixel Gif is its own small app: its own name and tabs in the top bar.
-  $('views').hidden = name === 'gif' || name === 'cinema'; $('gif-views').hidden = name !== 'gif'; $('cine-views').hidden = name !== 'cinema'; brandShown = -1;
-  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : name === 'cinema' ? 'Pixel Cinema' : 'Pixel Type, open the gallery');
+  $('views').hidden = ['gif', 'cinema', 'ui', 'icons'].includes(name); $('gif-views').hidden = name !== 'gif'; $('cine-views').hidden = name !== 'cinema'; $('icon-views').hidden = name !== 'icons'; $('ui-views').hidden = name !== 'ui'; brandShown = -1;
+  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : name === 'cinema' ? 'Pixel Cinema' : name === 'ui' ? 'Pixel UI' : name === 'icons' ? 'Pixel Icons, open all icons' : 'Pixel Type, open the gallery');
   localStorage.setItem('pixel-type-view', name);
   $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
   $('mytext-bar').hidden = name === 'saved' || $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
@@ -456,7 +458,7 @@ function showView(name) {
   if (name === 'editor') { dirty = true; restart(); }
 }
 for (const b of $('views').children) b.onclick = () => showView(b.dataset.go);
-$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else if (view !== 'cinema') showView('gallery'); };
+$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else if (view === 'icons') showIconsTab('library'); else if (view === 'ui') showUiTab('gallery'); else if (view !== 'cinema') showView('gallery'); };
 
 // ---------- playground: pixels that dodge the pointer ----------
 
@@ -647,18 +649,35 @@ function iconCard(icon, v) {
   b.onpointerleave = () => { clearInterval(timer); paintArt(c, art, 4); };
   return asButton(b, () => { showView('icons'); openDetail(icon, v); });
 }
+let iconTopicNow = localStorage.getItem('pixel-type-icon-topic') || 'all';
+// Pixel Icons has two tabs in its top bar: every icon, and the ones the hearts have kept.
+let iconsTab = 'library';
+const findIcon = (id) => ICONS[id] || PICTURE_LIST.find((p) => p.id === id);
+function showIconsTab(tab) {
+  iconsTab = tab;
+  detail = null; $('icon-detail').hidden = true; $('icon-browse').hidden = false;
+  buildIcons();
+}
 function buildIcons() {
-  const list = iconFilter === 'pics' ? PICTURE_LIST : iconFilter === 'all' ? [...ICON_LIST, ...PICTURE_LIST] : ICON_LIST;
+  for (const b of $('icon-views').children) b.setAttribute('aria-current', String(b.dataset.tab === iconsTab));
+  const kept = iconsTab === 'saved' ? favs.filter((f) => f.icon && findIcon(f.icon)) : null;
+  $('icon-filters').hidden = $('icon-topics').hidden = !!kept; $('icon-none').hidden = !kept || kept.length > 0;
+  if (kept) { $('icon-pack').replaceChildren(...kept.map((f) => iconCard(findIcon(f.icon), f.v))); return; }
+  // A topic narrows the icons to one subject; the pictures have no topic, so they show only under every topic.
+  const icons = iconTopicNow === 'all' ? ICON_LIST : ICON_LIST.filter((i) => iconTopic(i.id) === iconTopicNow), pics = iconTopicNow === 'all' ? PICTURE_LIST : [];
+  const list = iconFilter === 'pics' ? pics : iconFilter === 'all' ? [...icons, ...pics] : icons;
   $('icon-pack').replaceChildren(...list.map((icon, i) => {
     const v = icon.bm ? versionFor(icon, i) : null;
     return iconCard(icon, v);
   }));
 }
-segmented($('icon-filters'), ICON_FILTERS, () => iconFilter, (v) => { iconFilter = v; localStorage.setItem('pixel-type-icon-filter', v); for (const r of refreshers) r(); buildIcons(); });
-buildIcons();
-
+segmented($('icon-topics'), [['all', `Every topic ${ICON_LIST.length}`], ...ICON_TOPICS.map((t) => [t.id, `${t.name} ${t.icons.length}`])], () => iconTopicNow, (v) => { iconTopicNow = v; localStorage.setItem('pixel-type-icon-topic', v); for (const r of refreshers) r(); buildIcons(); });
+// Each filter says how many it holds, so the size of the library is always on show.
+segmented($('icon-filters'), ICON_FILTERS.map(([id, label]) => [id, `${label} ${id === 'all' ? ICON_LIST.length + PICTURE_LIST.length : id === 'pics' ? PICTURE_LIST.length : ICON_LIST.length}`]), () => iconFilter, (v) => { iconFilter = v; localStorage.setItem('pixel-type-icon-filter', v); for (const r of refreshers) r(); buildIcons(); });
 // Icon details: pick the version, use it in the editor, or play with it.
 let detail = null, iconTab = 'details';
+buildIcons();
+for (const b of $('icon-views').children) b.onclick = () => showIconsTab(b.dataset.tab);
 const iconPlay = makePlay($('icon-play-canvas'), $('icon-play-stage'));
 modeGrid($('icon-play-modes'), $('icon-play-hint'));
 const setDetail = (fn) => { fn(); drawDetail(); };
@@ -1080,7 +1099,9 @@ const brandLike = (text, font, palette, icon, loop) => normalize({ text, font, p
 const BRAND = brandLike('PIXEL TYPE', 'bubble', 'cyber', 'keyboard', 'wave');
 const BRAND_GIF = brandLike('PIXEL GIF', 'doodle', 'bubblegum', 'play', 'bob');
 const BRAND_CINE = brandLike('PIXEL CINEMA', 'quill', 'gold', 'clapper', 'wave');
-const brandNow = () => (view === 'gif' ? BRAND_GIF : view === 'cinema' ? BRAND_CINE : BRAND);
+const BRAND_UI = brandLike('PIXEL UI', 'turbo', 'lime', 'grid', 'bob');
+const BRAND_ICONS = brandLike('PIXEL ICONS', 'gummy', 'lava', 'gem', 'wave');
+const brandNow = () => (view === 'gif' ? BRAND_GIF : view === 'cinema' ? BRAND_CINE : view === 'ui' ? BRAND_UI : view === 'icons' ? BRAND_ICONS : BRAND);
 // Each logo is cut to its own ink, measured while still, so all three start at the same left edge
 // and sit at the same height in the bar, with the same room above and below for the loop to move in.
 const BRAND_H = 24, brandCuts = new Map();
@@ -1119,7 +1140,7 @@ showTab(localStorage.getItem('pixel-type-tab') || 'text');
 // and ?look=Tower%20defence opens that look in the editor.
 const asked = new URLSearchParams(location.search);
 const askedLook = LOOKS.find((l) => l.name.toLowerCase() === (asked.get('look') || '').toLowerCase());
-showView(['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
+showView(['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema', 'ui'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
 if (askedLook) openInEditor(lookItem(askedLook).spec, 'text');
 pixelateAll(document.body);
 
@@ -1130,6 +1151,7 @@ function tick(now) {
   if (view === 'illustrations') peopleStep(now);
   if (view === 'gif') gifStep(now);
   if (view === 'cinema') cineStep(now);
+  if (view === 'ui') uiStep(now);
   if (view === 'gallery') {
     // The hero's backdrop drifts slowly, and the middle cartridge plays its clip.
     const hb = Math.floor((now / 1000) * 8);
@@ -1232,10 +1254,24 @@ function peopleStep(now) {
 buildPeople();
 
 // ---- Pixel Gif: any GIF redrawn as pixel art (reached from the footer) ----
-const gif = { src: null, kept: false, bytes: null, name: 'pixel', small: null, art: null, cols: +localStorage.getItem('pixel-type-gif-cols') || 64, colours: +localStorage.getItem('pixel-type-gif-colours') || 16, at: 0, frame: -1, due: 0 };
+const gif = { src: null, kept: false, bytes: null, name: 'pixel', small: null, art: null, cols: +localStorage.getItem('pixel-type-gif-cols') || 64, colours: +localStorage.getItem('pixel-type-gif-colours') || 16, shape: localStorage.getItem('pixel-type-gif-shape') || 'circle', zoom: +localStorage.getItem('pixel-type-gif-zoom') || 1, tint: localStorage.getItem('pixel-type-gif-tint') || 'none', at: 0, frame: -1, due: 0 };
 let gifTab = 'gallery', gifCards = [], savedCards = [], gifShown = -1;
 let galleryColours = +localStorage.getItem('pixel-type-gif-gallery-colours') || 24;
-function showGifTab() { $('gif-gallery').hidden = gifTab !== 'gallery'; $('gif-make').hidden = gifTab !== 'convert'; $('gif-saved').hidden = gifTab !== 'saved'; $('gif-all').hidden = gifTab !== 'gallery'; if (gifTab === 'gallery' && gifCards.length) gifHearts(); gifShown = -1; gifFit(); for (const b of $('gif-views').children) b.setAttribute('aria-current', String(b.dataset.tab === gifTab)); if (gifTab === 'saved') buildSaved(); }
+// The gallery's filters: every GIF there is drawn with this many colours, cropped to this shape. Kept between visits.
+let galleryShape = localStorage.getItem('pixel-type-gif-gallery-shape') || 'circle', galleryShapePick = galleryShape;
+let galleryTint = localStorage.getItem('pixel-type-gif-gallery-tint') || 'none', galleryTintPick = galleryTint;
+// A row of colour swatches for choosing a tint.
+function tintPicker(box, get, set) {
+  box.replaceChildren(...GIF_TINTS.map((t) => {
+    const b = el('button', { type: 'button' });
+    if (t.colour) b.style.background = `rgb(${t.colour.join(',')})`; else b.append(el('i', { className: 'ph ph-prohibit' }));
+    b.setAttribute('aria-label', t.name); b.title = t.name; b.value = t.id;
+    b.onclick = () => { set(t.id); for (const r of refreshers) r(); };
+    return b;
+  }));
+  refreshers.push(() => { for (const b of box.children) b.setAttribute('aria-pressed', String(get() === b.value)); });
+}
+function showGifTab() { $('gif-gallery').hidden = gifTab !== 'gallery'; $('gif-make').hidden = gifTab !== 'convert'; $('gif-saved').hidden = gifTab !== 'saved'; $('gif-all').hidden = gifTab === 'convert'; for (const id of ['gif-find', 'gif-find-go', 'gif-refresh']) $(id).hidden = gifTab !== 'gallery'; if (gifTab === 'gallery' && gifCards.length) gifHearts(); gifShown = -1; gifFit(); for (const b of $('gif-views').children) b.setAttribute('aria-current', String(b.dataset.tab === gifTab)); if (gifTab === 'saved') buildSaved(); }
 function gifFit() {
   if (!gif.art) return;
   const box = $('gif-stage').getBoundingClientRect(), c = $('gif-canvas');
@@ -1246,8 +1282,8 @@ function gifFit() {
 function gifConvert(reshrink) {
   if (!gif.bytes && !gif.small) return;
   try {
-    if (gif.bytes && (reshrink || !gif.small)) gif.small = shrinkGif(gif.bytes, gif.cols);
-    gif.art = reduceGif(gif.small, gif.colours);
+    if (gif.bytes && (reshrink || !gif.small)) gif.small = shrinkGif(gif.bytes, gif.cols, { shape: gif.shape, zoom: gif.zoom });
+    gif.art = reduceGif(gif.small, gif.colours, gif.tint);
   } catch (e) {
     gif.bytes = gif.small = gif.art = null;
     $('gif-note').textContent = e.message || 'That GIF could not be read.';
@@ -1321,6 +1357,7 @@ async function giphyFetch(more) {
       const url = `https://api.giphy.com/v1/gifs/${term ? 'search' : 'trending'}?api_key=${encodeURIComponent(giphy.key())}&limit=24&offset=${giphy.offset}&rating=pg-13${term ? `&q=${encodeURIComponent(term)}` : ''}`;
       const res = await fetch(url);
       if (res.status === 401 || res.status === 403) { giphyState('Giphy did not accept that key.'); $('gif-key-box').hidden = false; return; }
+      if (res.status === 429) { giphyState(gifLimitText()); return; }
       if (!res.ok) throw new Error('giphy');
       body = await res.json(); list = body.data || [];
       giphy.used = term;
@@ -1376,12 +1413,13 @@ const savedRun = (mode, fn) => new Promise((ok, no) => {
 function gifKept(on) { gif.kept = on; $('gif-keep').firstElementChild.className = on ? 'ph-fill ph-heart' : 'ph ph-heart'; }
 async function gifKeep() {
   if (!gif.art || gif.kept) return;
-  await savedRun('readwrite', (st) => st.add({ name: gif.name, url: gif.src || null, bytes: gif.src ? null : gif.bytes, cols: gif.cols, colours: gif.colours, at: Date.now() }));
+  await savedRun('readwrite', (st) => st.add({ name: gif.name, url: gif.src || null, bytes: gif.src ? null : gif.bytes, cols: gif.cols, colours: gif.colours, shape: gif.shape, zoom: gif.zoom, tint: gif.tint, at: Date.now() }));
   gifKept(true);
 }
-function gifUse(cols, colours) {
-  gif.cols = cols; gif.colours = colours;
+function gifUse(cols, colours, shape = 'full', zoom = 1, tint = 'none') {
+  gif.cols = cols; gif.colours = colours; gif.shape = shape; gif.zoom = zoom; gif.tint = tint;
   $('gif-cols').value = cols; $('gif-cols-out').textContent = cols;
+  $('gif-zoom').value = Math.round(zoom * 100); $('gif-zoom-out').textContent = Math.round(zoom * 100);
 }
 // One gallery card for a Giphy GIF ({ id, name }).
 function gifCard(pick) {
@@ -1392,11 +1430,11 @@ function gifCard(pick) {
   const heart = el('button', { type: 'button', className: 'fav' }, el('i', { className: 'ph ph-heart' }));
   const c = { pick, canvas, b, heart, url, key: null, state: 'wait', get: () => gifBytesFrom(url) };
   c.wrap = el('div', { className: 'gif-card' }, b, el('div', { className: 'cap' }, el('span', { textContent: pick.name }), heart));
-  b.onclick = () => { if (c.state === 'ready') gifOpenBytes(c.bytes, slug, url, c.key != null); };
+  b.onclick = () => { if (c.state !== 'ready') return; gif.shape = galleryShape; gif.tint = galleryTint; localStorage.setItem('pixel-type-gif-shape', galleryShape); localStorage.setItem('pixel-type-gif-tint', galleryTint); gifOpenBytes(c.bytes, slug, url, c.key != null); };
   // The heart keeps this GIF in Saved GIFs as it looks here, or takes it out again.
   heart.onclick = async () => {
     if (c.key != null) await savedRun('readwrite', (st) => st.delete(c.key));
-    else await savedRun('readwrite', (st) => st.add({ name: slug, url, bytes: null, cols: 80, colours: galleryColours, at: Date.now() }));
+    else await savedRun('readwrite', (st) => st.add({ name: slug, url, bytes: null, cols: 80, colours: galleryColours, shape: galleryShape, zoom: 1, tint: galleryTint, at: Date.now() }));
     gifHearts();
   };
   return c;
@@ -1412,10 +1450,37 @@ async function gifSeed() {
 // The gallery shows what is trending on Giphy right now, 30 at a time. Without a Giphy key it
 // falls back to our own list of well-known ones.
 const gallery = { offset: 0, busy: false, local: false, q: '', used: '' };
+// When Giphy says the key has used up its calls (it allows a set number an hour), the gallery shows
+// a page saying how long to wait, with a GIF in a circle. The wait is counted from the first refusal.
+const GIF_LIMIT_ID = '2UCt7zbmsLoCXybx6t', limitCards = [];
+function gifLimitText() {
+  let since = +localStorage.getItem('pixel-type-giphy-limit') || 0;
+  if (!since || Date.now() - since > 3600000) { since = Date.now(); localStorage.setItem('pixel-type-giphy-limit', since); }
+  const mins = Math.max(1, Math.ceil((since + 3600000 - Date.now()) / 60000));
+  return `Please wait about ${mins} ${mins === 1 ? 'minute' : 'minutes'} before loading more GIFs.`;
+}
+function gifLimit(on) {
+  $('gif-limit').hidden = !on; $('gif-grid').hidden = on;
+  if (!on) { localStorage.removeItem('pixel-type-giphy-limit'); return; }
+  $('gif-limit-note').textContent = gifLimitText();
+  $('gif-grid-more').hidden = true; $('gif-grid-none').hidden = true;
+  if (!limitCards.length) { limitCards.push({ canvas: $('gif-limit-art'), state: 'wait', cols: 96, colours: 32, crop: { shape: 'circle' }, rec: { tint: 'none' }, get: () => gifBytesFrom(giphySmall(GIF_LIMIT_ID)) }); gifLoadNext(); }
+}
+setInterval(() => { if (!$('gif-limit').hidden) $('gif-limit-note').textContent = gifLimitText(); }, 30000);
 // A new search (or an empty one, for trending) starts the gallery again from the top.
 function gifFind() {
   if (gallery.busy) return;
-  gallery.q = $('gif-find').value.trim(); gallery.used = gallery.q; gallery.offset = 0;
+  gallery.q = $('gif-find').value.trim(); gallery.used = gallery.q; gallery.offset = 0; gallery.turn = 0;
+  gifCards = []; $('gif-grid').replaceChildren();
+  gifMore();
+}
+// Refresh: the same search or trending list, started from somewhere else in it, so other GIFs show.
+function gifRefresh() {
+  if (gallery.busy) return;
+  const pages = Math.floor(Math.min(gallery.total || 0, 480) / 30), was = gallery.start || 0;
+  let start = was;
+  for (let i = 0; i < 8 && start === was && pages > 1; i++) start = Math.floor(Math.random() * pages) * 30;
+  gallery.start = start; gallery.offset = gallery.local ? 0 : start; gallery.turn = gallery.local ? 1 + Math.floor(Math.random() * 1e6) : 0;
   gifCards = []; $('gif-grid').replaceChildren();
   gifMore();
 }
@@ -1432,19 +1497,22 @@ async function gifMore() {
       let body = null, list = [];
       for (const term of tries) {
         const res = await fetch(`https://api.giphy.com/v1/gifs/${term ? 'search' : 'trending'}?api_key=${encodeURIComponent(key)}&limit=30&offset=${gallery.offset}&rating=pg-13${term ? `&q=${encodeURIComponent(term)}` : ''}`);
+        if (res.status === 429) { gifLimit(true); gallery.busy = false; $('gif-grid-more').disabled = false; return; }
         if (!res.ok) throw new Error('giphy');
+        gifLimit(false);
         body = await res.json(); list = body.data || [];
         gallery.used = term;
         if (list.length) break;
       }
       picks = list.filter((g) => /^[A-Za-z0-9]+$/.test(g.id || '')).map((g) => ({ id: g.id, name: (g.title || '').replace(/\s+GIF(\s+by\s+.*)?$/i, '').trim().slice(0, 28) || 'GIF' }));
-      gallery.offset += list.length;
-      more = list.length > 0 && gallery.offset < (body.pagination?.total_count ?? 0);
+      gallery.offset += list.length; gallery.total = body.pagination?.total_count ?? 0;
+      more = list.length > 0 && gallery.offset < gallery.total;
     } catch { gallery.local = true; gallery.offset = 0; }
   } else gallery.local = true;
   if (gallery.local) {
     const find = gallery.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = [...GIPHY_HOME, ...GIPHY_MORE].filter((p) => find.every((x) => p.name.toLowerCase().includes(x)));
+    let all = [...GIPHY_HOME, ...GIPHY_MORE].filter((p) => find.every((x) => p.name.toLowerCase().includes(x)));
+    if (gallery.turn && all.length) { const cut = gallery.turn % all.length; all = [...all.slice(cut), ...all.slice(0, cut)]; }
     picks = all.slice(gallery.offset, gallery.offset + 30);
     gallery.offset += picks.length;
     more = gallery.offset < all.length;
@@ -1479,8 +1547,8 @@ async function buildSaved() {
     const del = el('button', { type: 'button', className: 'fav' }, el('i', { className: 'ph ph-trash' }));
     del.setAttribute('aria-label', `Remove ${rec.name}`);
     const wrap = el('div', { className: 'gif-card' }, b, el('div', { className: 'cap' }, el('span', { textContent: rec.name }), del));
-    const c = { rec, canvas, b, state: 'wait', cols: Math.min(rec.cols, 120), colours: rec.colours, get: () => (rec.bytes ? Promise.resolve(rec.bytes) : gifBytesFrom(rec.url)) };
-    b.onclick = () => { if (c.state !== 'ready') return; gifUse(rec.cols, rec.colours); gifOpenBytes(c.bytes, rec.name, rec.url, true); };
+    const c = { rec, canvas, b, state: 'wait', cols: Math.min(rec.cols, 120), colours: rec.colours, crop: { shape: rec.shape, zoom: rec.zoom }, get: () => (rec.bytes ? Promise.resolve(rec.bytes) : gifBytesFrom(rec.url)) };
+    b.onclick = () => { if (c.state !== 'ready') return; gifUse(rec.cols, rec.colours, rec.shape, rec.zoom, rec.tint); gifOpenBytes(c.bytes, rec.name, rec.url, true); };
     del.onclick = async () => { await savedRun('readwrite', (st) => st.delete(rec.key)); buildSaved(); };
     c.wrap = wrap;
     return c;
@@ -1500,13 +1568,13 @@ function gifOpenBytes(bytes, name, src = null, kept = false) {
 let gifLoading = 0, gifStarted = false;
 function gifLoadNext() {
   while (gifLoading < 4) {
-    const c = [...gifCards, ...savedCards].find((x) => x.state === 'wait');
+    const c = [...limitCards, ...gifCards, ...savedCards].find((x) => x.state === 'wait');
     if (!c) return;
     c.state = 'busy'; gifLoading++;
     c.get().then((bytes) => {
       c.bytes = bytes;
-      c.small = shrinkGif(c.bytes, c.cols || 80);
-      c.art = reduceGif(c.small, c.colours || galleryColours);
+      c.small = shrinkGif(c.bytes, c.cols || 80, c.crop || { shape: galleryShape });
+      c.art = reduceGif(c.small, c.colours || galleryColours, c.rec ? c.rec.tint : galleryTint);
       c.state = 'ready'; c.frame = -1; c.due = 0;
       c.canvas.width = c.art.w; c.canvas.height = c.art.h;
     }).catch(() => { c.state = 'gone'; if (!c.rec) c.wrap.hidden = true; }).finally(() => { gifLoading--; gifLoadNext(); });
@@ -1523,7 +1591,7 @@ function gifPaint(canvas, a, f) {
 function gifStep(now) {
   if (gifTab !== 'convert') {
     if (!gifStarted) { gifStarted = true; gifLoadNext(); }
-    for (const c of gifTab === 'gallery' ? gifCards : savedCards) {
+    for (const c of gifTab === 'gallery' ? [...gifCards, ...limitCards] : savedCards) {
       if (c.state !== 'ready' || (c.frame >= 0 && now < c.due)) continue;
       c.frame = c.frame < 0 ? 0 : (c.frame + 1) % c.art.frames.length;
       c.due = Math.max(now - 200, c.due || now) + c.art.delays[c.frame];
@@ -1553,6 +1621,20 @@ function buildGif() {
     gifConvert(false);
     for (const r of refreshers) r();
   });
+  const SHAPE_ICONS = { full: 'ph-frame-corners', circle: 'ph-circle', square: 'ph-square', wide: 'ph-rectangle', tall: 'ph-device-mobile', heart: 'ph-heart', star: 'ph-star', hexagon: 'ph-hexagon' };
+  segmented($('gif-shape'), GIF_SHAPES.map((s) => [s.id, s.name, SHAPE_ICONS[s.id]]), () => gif.shape, (v) => {
+    gif.shape = v; localStorage.setItem('pixel-type-gif-shape', v);
+    if (gif.bytes) gifConvert(true);
+    for (const r of refreshers) r();
+  });
+  const zoom = $('gif-zoom');
+  zoom.value = Math.round(gif.zoom * 100); $('gif-zoom-out').textContent = zoom.value;
+  zoom.oninput = () => {
+    gif.zoom = +zoom.value / 100; $('gif-zoom-out').textContent = zoom.value;
+    localStorage.setItem('pixel-type-gif-zoom', gif.zoom);
+    clearTimeout(wait); wait = setTimeout(() => { if (gif.bytes) gifConvert(true); }, 120);
+  };
+  $('gif-refresh').onclick = gifRefresh;
   for (const b of $('gif-views').children) b.onclick = () => { gifTab = b.dataset.tab; showGifTab(); };
   $('foot-type').onclick = () => showView('gallery');
   // One slider for the whole gallery: Apply redraws every GIF with that many colours.
@@ -1561,8 +1643,25 @@ function buildGif() {
   all.oninput = () => { $('gif-all-out').textContent = all.value; };
   $('gif-all-apply').onclick = () => {
     galleryColours = +all.value; localStorage.setItem('pixel-type-gif-gallery-colours', galleryColours);
-    for (const c of gifCards) if (c.state === 'ready') { c.art = reduceGif(c.small, galleryColours); c.frame = -1; c.due = 0; }
+    const reshape = galleryShapePick !== galleryShape;
+    galleryShape = galleryShapePick; localStorage.setItem('pixel-type-gif-gallery-shape', galleryShape);
+    galleryTint = galleryTintPick; localStorage.setItem('pixel-type-gif-gallery-tint', galleryTint);
+    // On Saved GIFs, Apply writes the filters into every saved GIF, so they stay that way.
+    if (gifTab === 'saved') {
+      savedRun('readwrite', (st) => { let last = null; for (const c of savedCards) last = st.put({ ...c.rec, colours: galleryColours, shape: galleryShape, tint: galleryTint }); return last || st.count(); }).then(buildSaved);
+    }
+    for (const c of gifCards) if (c.state === 'ready') {
+      if (reshape) c.small = shrinkGif(c.bytes, 80, { shape: galleryShape });
+      c.art = reduceGif(c.small, galleryColours, galleryTint); c.frame = -1; c.due = 0;
+      c.canvas.width = c.art.w; c.canvas.height = c.art.h;
+    }
   };
+  segmented($('gif-all-shape'), GIF_SHAPES.map((s) => [s.id, s.name, SHAPE_ICONS[s.id]]), () => galleryShapePick, (v) => { galleryShapePick = v; for (const r of refreshers) r(); });
+  tintPicker($('gif-all-tint'), () => galleryTintPick, (v) => { galleryTintPick = v; });
+  tintPicker($('gif-tint'), () => gif.tint, (v) => { gif.tint = v; localStorage.setItem('pixel-type-gif-tint', v); gifConvert(false); });
+  const filters = $('gif-filters'), showFilters = (on) => { filters.hidden = !on; $('gif-filters-open').setAttribute('aria-expanded', String(on)); localStorage.setItem('pixel-type-gif-filters', on ? '1' : '0'); };
+  showFilters(localStorage.getItem('pixel-type-gif-filters') === '1');
+  $('gif-filters-open').onclick = () => showFilters(filters.hidden);
   showGifTab();
   $('gif-grid-more').onclick = gifMore;
   $('gif-find-go').onclick = gifFind;
@@ -1652,3 +1751,212 @@ function showCineShot() {
   cineFrame = -1;
 }
 buildCinema();
+
+// ---------- Pixel UI: a pixel design system. A gallery of every component, a detail view to edit one, and the system with its sidebar ----------
+let uiTheme = UI_THEME[localStorage.getItem('pixel-type-ui-theme')] || UI_THEMES[0];
+let uiPage = UI_PAGES.find((p) => p.id === localStorage.getItem('pixel-type-ui-page')) || UI_PAGES.find((p) => p.id === 'steppers');
+let uiCards = [], uiFrame = -1, uiDetail = null;
+// What you changed in the detail view, kept per piece: a look (theme, fonts, border, shadow, lead colour) and your own words.
+const UI_EDIT_KEY = 'pixel-type-ui-edits';
+let uiEdits = {};
+try { uiEdits = JSON.parse(localStorage.getItem(UI_EDIT_KEY)) || {}; } catch { /* none kept */ }
+const uiThemes = new Map();
+const themeFor = (look) => {
+  const k = [look.theme, look.display, look.head, look.border, look.shadow, look.rot].join('|');
+  if (!uiThemes.has(k)) uiThemes.set(k, lookTheme(look));
+  return uiThemes.get(k);
+};
+// A gallery card has a look of its own, then your edits on top. A card in the design system just follows the sidebar's theme.
+const cardLook = (c) => (c.base ? { ...c.base, ...(uiEdits[c.key] || {}) } : { theme: uiTheme.id });
+const cardWords = (c) => { const w = c.base && uiEdits[c.key]?.words; return w ? Object.entries(w) : null; };
+const paintUi = (c, canvas, f) => draw(canvas, renderUi(c.item, f, themeFor(cardLook(c)), cardWords(c)), c.item.w, c.item.h);
+function uiStep(now) {
+  const f = Math.floor((now / 1000) * UI_FPS);
+  if (f === uiFrame) return;
+  uiFrame = f;
+  if (uiDetail) { paintUi(uiDetail.c, $('ui-detail-canvas'), f); return; }
+  for (const c of uiCards) if (c.seen) paintUi(c, c.canvas, f);
+}
+// The theme's colours go onto the view as the app's own colour variables, so the sidebar and cards follow it too.
+function showUiTheme() {
+  const h = uiTheme.hex, box = document.querySelector('.ui-view');
+  for (const [k, v] of Object.entries({ bg: h.bg, panel: h.panel, raised: h.raised, hover: h.line, line: h.line, ink: h.ink, text: h.text, dim: h.dim, accent: h.acc[0], 'accent-2': h.acc[1] })) box.style.setProperty(`--${k}`, v);
+  box.style.setProperty('--on-accent', `rgb(${uiTheme.on(uiTheme.acc[0])})`);
+  localStorage.setItem('pixel-type-ui-theme', uiTheme.id);
+  uiFrame = -1;
+}
+// Only the pieces on screen are redrawn, so the gallery can hold every piece at once.
+const uiSeen = new IntersectionObserver((list) => { for (const e of list) { const c = uiCards.find((x) => x.canvas === e.target); if (c) c.seen = e.isIntersecting; } uiFrame = -1; }, { rootMargin: '120px' });
+const themeButtons = (get, set) => {
+  const box = UI_THEMES.map((t) => {
+    const b = el('button', { type: 'button', value: t.id, title: t.name }, el('span', { className: 'ui-chips' }, ...[t.hex.bg, t.hex.acc[0], t.hex.acc[1], t.hex.acc[2]].map((c) => el('i', { style: `background:${c}` }))), el('span', { textContent: t.name }));
+    b.onclick = () => set(t);
+    return b;
+  });
+  refreshers.push(() => { for (const b of box) b.setAttribute('aria-pressed', String(b.value === get())); });
+  return box;
+};
+
+// The gallery: every component once, shuffled so the kinds mix, each in a theme and fonts of its own.
+const UI_COMPONENTS = UI_NAV.find((g) => g.group === 'Components').pages;
+let uiWall = null, uiFilter = 'all', uiPageCards = [];
+function buildUiWall() {
+  const pins = UI_COMPONENTS.flatMap((page) => page.pieces.map((item) => ({ page, item })));
+  let seed = 20270101;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (let i = pins.length - 1; i > 0; i--) { const j = rnd(i + 1); [pins[i], pins[j]] = [pins[j], pins[i]]; }
+  const borders = Object.keys(UI_BORDERS), shadows = Object.keys(UI_SHADOWS);
+  uiWall = pins.map(({ page, item }, i) => {
+    // Most cards keep their theme's own fonts and edges; some swap one, so the wall shows the range.
+    const base = { theme: UI_THEMES[(i * 3 + rnd(2)) % UI_THEMES.length].id, rot: i % 2 ? rnd(5) : 0 };
+    if (i % 3 === 0) base.display = UI_DISPLAY_FONTS[rnd(UI_DISPLAY_FONTS.length)];
+    if (i % 4 === 1) base.head = UI_HEAD_FONTS[rnd(UI_HEAD_FONTS.length)];
+    if (i % 5 === 2) base.border = borders[rnd(borders.length)];
+    if (i % 5 === 4) base.shadow = shadows[rnd(shadows.length)];
+    const canvas = el('canvas', { width: item.w, height: item.h });
+    const c = { item, page, key: `${page.id}/${item.name}`, base, canvas, seen: false };
+    c.card = asButton(el('figure', { className: 'ui-card ui-pin', tabIndex: 0 }, canvas, el('figcaption', {}, el('span', { textContent: item.name }), el('small', { textContent: page.name }))), () => openUiDetail(c));
+    uiSeen.observe(canvas);
+    return c;
+  });
+  $('ui-pins').replaceChildren(...uiWall.map((c) => c.card));
+  segmented($('ui-filters'), [['all', `All ${pins.length}`], ...UI_COMPONENTS.map((p) => [p.id, `${p.name} ${p.pieces.length}`])], () => uiFilter, (v) => {
+    uiFilter = v;
+    for (const c of uiWall) c.card.hidden = v !== 'all' && c.page.id !== v;
+    $('ui-wall').scrollTop = 0;
+    for (const r of refreshers) r();
+  });
+}
+
+// The detail view: one piece, large, with its look and its words open to change.
+const uiEdit = (fn) => {
+  const e = uiEdits[uiDetail.c.key] || (uiEdits[uiDetail.c.key] = {});
+  fn(e);
+  localStorage.setItem(UI_EDIT_KEY, JSON.stringify(uiEdits));
+  uiFrame = -1;
+  for (const r of refreshers) r();
+};
+function fitUiDetail() {
+  if (!uiDetail) return;
+  const { w, h } = uiDetail.c.item, stage = $('ui-stage');
+  $('ui-detail-canvas').style.width = `${w * Math.max(1, Math.floor(Math.min((stage.clientWidth - 32) / w, (stage.clientHeight - 32) / h)))}px`;
+}
+function drawUiWords() {
+  const kept = uiEdits[uiDetail.c.key]?.words || {};
+  $('ui-words').replaceChildren(...(uiDetail.labels.length ? uiDetail.labels.map((label) => {
+    const input = el('input', { type: 'text', maxLength: 40, spellcheck: false, autocomplete: 'off', value: kept[label] ?? label });
+    input.setAttribute('aria-label', `Words for ${label}`);
+    input.oninput = () => uiEdit((e) => { e.words = e.words || {}; if (input.value === label) delete e.words[label]; else e.words[label] = input.value; });
+    return input;
+  }) : [el('p', { className: 'note', textContent: 'This one has no words.' })]));
+}
+function openUiDetail(c) {
+  // The words are read from the piece as it first came, so a retyped line keeps its own box.
+  uiDetail = { c, labels: uiLabels(c.item, themeFor(c.base)) };
+  $('ui-wall').hidden = true; $('ui-detail').hidden = false;
+  $('ui-detail-name').textContent = c.item.name;
+  $('ui-detail-kind').textContent = c.page.name;
+  $('ui-x-status').textContent = '';
+  drawUiWords();
+  fitUiDetail();
+  uiFrame = -1;
+  for (const r of refreshers) r();
+}
+function closeUiDetail() {
+  if (!uiDetail) return;
+  uiDetail = null;
+  $('ui-detail').hidden = true; $('ui-wall').hidden = uiTab !== 'gallery';
+  uiFrame = -1;
+}
+
+// Pixel UI's two tabs: the gallery, which is where it opens, and the design system with its sidebar.
+let uiTab = 'gallery';
+function showUiTab(tab) {
+  uiTab = tab;
+  closeUiDetail();
+  for (const b of $('ui-views').children) b.setAttribute('aria-current', String(b.dataset.tab === tab));
+  $('ui-wall').hidden = tab !== 'gallery'; $('ui-side').hidden = $('ui-main').hidden = tab === 'gallery';
+  uiCards = tab === 'gallery' ? uiWall : uiPageCards;
+  uiFrame = -1;
+}
+function showUiPage() {
+  localStorage.setItem('pixel-type-ui-page', uiPage.id);
+  $('ui-title').textContent = uiPage.name;
+  $('ui-count').textContent = `${uiPage.pieces.length} variations`;
+  for (const c of uiPageCards) uiSeen.unobserve(c.canvas);
+  uiPageCards = uiPage.pieces.map((item) => {
+    const canvas = el('canvas', { width: item.w, height: item.h, style: `width:${item.w * 2}px` });
+    uiSeen.observe(canvas);
+    return { item, canvas, seen: false, card: el('figure', { className: 'ui-card' }, canvas, el('figcaption', { textContent: item.name })) };
+  });
+  if (uiTab === 'system') uiCards = uiPageCards;
+  $('ui-grid').replaceChildren(...uiPageCards.map((c) => c.card));
+  $('ui-main').scrollTop = 0;
+  uiFrame = -1;
+}
+function buildUi() {
+  const pages = [];
+  const groups = UI_NAV.flatMap((g) => [el('div', { className: 'ui-h', textContent: g.group }), ...g.pages.map((p) => {
+    const b = el('button', { type: 'button', className: 'ui-link', value: p.id }, el('i', { className: `ph ${p.icon}` }), el('span', { textContent: p.name }));
+    b.onclick = () => { uiPage = p; showUiPage(); for (const r of refreshers) r(); };
+    pages.push(b);
+    return b;
+  })]);
+  refreshers.push(() => { for (const b of pages) b.setAttribute('aria-current', String(b.value === uiPage.id)); });
+  $('ui-side').replaceChildren(el('div', { className: 'ui-h', textContent: 'Theme' }), el('div', { className: 'ui-themes' }, ...themeButtons(() => uiTheme.id, (t) => { uiTheme = t; showUiTheme(); for (const r of refreshers) r(); })), ...groups);
+
+  // The detail view's controls all read and write the open piece's look.
+  const look = () => (uiDetail ? themeFor(cardLook(uiDetail.c)) : uiTheme);
+  const named = (ids) => () => ids.map((id) => ({ id, name: `${id[0].toUpperCase()}${id.slice(1)}` }));
+  $('ui-d-themes').replaceChildren(...themeButtons(() => look().id, (t) => uiEdit((e) => { e.theme = t.id; })));
+  dropdown($('ui-d-display'), named(UI_DISPLAY_FONTS), () => look().display, (v) => uiEdit((e) => { e.display = v; }));
+  dropdown($('ui-d-head'), named(UI_HEAD_FONTS), () => look().head, (v) => uiEdit((e) => { e.head = v; }));
+  dropdown($('ui-d-border'), () => Object.entries(UI_BORDERS).map(([id, b]) => ({ id, name: b.name })), () => look().border, (v) => uiEdit((e) => { e.border = v; }));
+  dropdown($('ui-d-shadow'), () => Object.entries(UI_SHADOWS).map(([id, b]) => ({ id, name: b.name })), () => look().shadow, (v) => uiEdit((e) => { e.shadow = v; }));
+  segmented($('ui-d-rot'), [0, 1, 2, 3, 4].map((n) => [String(n), String(n + 1)]), () => (uiDetail ? cardLook(uiDetail.c).rot || 0 : 0), (v) => uiEdit((e) => { e.rot = Number(v); }));
+  $('ui-d-reset').onclick = () => { delete uiEdits[uiDetail.c.key]; localStorage.setItem(UI_EDIT_KEY, JSON.stringify(uiEdits)); drawUiWords(); uiFrame = -1; for (const r of refreshers) r(); };
+  $('ui-back').onclick = closeUiDetail;
+
+  // Export: the open piece, as edited, through the same exporter as Pixel Type's clips.
+  const UI_OUT_KEY = 'pixel-type-ui-export';
+  let uiOut = { bg: 'transparent', scale: 8 };
+  try { uiOut = { ...uiOut, ...JSON.parse(localStorage.getItem(UI_OUT_KEY)) }; } catch { /* keep the defaults */ }
+  const setOut = (fn) => { fn(); localStorage.setItem(UI_OUT_KEY, JSON.stringify(uiOut)); for (const r of refreshers) r(); };
+  const outButtons = [...$('ui-exports').children];
+  segmented($('ui-x-bg'), [['transparent', 'See-through'], ['theme', 'Theme'], ['green', 'Green']], () => uiOut.bg, (v) => setOut(() => { uiOut.bg = v; }));
+  segmented($('ui-x-size'), [4, 6, 8].map((n) => [String(n), '']), () => String(uiOut.scale), (v) => setOut(() => { uiOut.scale = Number(v); }));
+  refreshers.push(() => {
+    // The width buttons say what the open piece comes out as; MP4 cannot be see-through, so it says what it will be on.
+    const w = uiDetail ? uiDetail.c.item.w : 240;
+    [...$('ui-x-size').children].forEach((b, i) => { b.textContent = String(w * [4, 6, 8][i]); });
+    $('ui-exports').querySelector('[data-format="mp4"] span').textContent = uiOut.bg === 'transparent' ? 'MP4, on green' : 'MP4';
+  });
+  for (const b of outButtons) {
+    b.onclick = async () => {
+      const status = $('ui-x-status'), c = uiDetail.c;
+      outButtons.forEach((x) => { x.disabled = true; });
+      status.className = 'status';
+      status.textContent = 'Rendering…';
+      try {
+        const ui = { page: c.page.id, name: c.item.name, look: cardLook(c), words: uiEdits[c.key]?.words || {}, bg: uiOut.bg, scale: uiOut.scale, frame: uiFrame };
+        const res = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ ui, format: b.dataset.format }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        status.textContent = `Saved to ${data.file}`;
+      } catch (e) {
+        status.className = 'status error';
+        status.textContent = `Export failed: ${e.message}`;
+      }
+      outButtons.forEach((x) => { x.disabled = false; });
+    };
+  }
+  addEventListener('resize', fitUiDetail);
+
+  $('foot-ui').onclick = () => { showUiTab('gallery'); showView('ui'); };
+  $('foot-icons').onclick = () => { showIconsTab('library'); showView('icons'); };
+  for (const b of $('ui-views').children) b.onclick = () => showUiTab(b.dataset.tab);
+  buildUiWall();
+  showUiTheme(); showUiPage(); showUiTab('gallery');
+  for (const r of refreshers) r();
+}
+buildUi();

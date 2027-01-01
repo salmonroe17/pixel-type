@@ -14,11 +14,18 @@
     <nav class="views" id="views">
       <button data-go="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
       <button data-go="editor" aria-label="Editor" title="Editor"><i class="ph ph-sliders-horizontal"></i></button>
-      <button data-go="icons" aria-label="Icons" title="Icons"><i class="ph ph-shapes"></i></button>
       <button data-go="illustrations" aria-label="Illustration" title="Illustration"><i class="ph ph-image"></i></button>
       <button data-go="saved" aria-label="Saved" title="Saved"><i class="ph ph-heart"></i></button>
     </nav>
     <nav class="views" id="cine-views" hidden></nav>
+    <nav class="views" id="ui-views" hidden>
+      <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
+      <button data-tab="system" aria-label="Design system" title="Design system"><i class="ph ph-sidebar"></i></button>
+    </nav>
+    <nav class="views" id="icon-views" hidden>
+      <button data-tab="library" aria-label="All icons" title="All icons"><i class="ph ph-shapes"></i></button>
+      <button data-tab="saved" aria-label="Saved icons" title="Saved icons"><i class="ph ph-heart"></i></button>
+    </nav>
     <nav class="views" id="gif-views" hidden>
       <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
       <button data-tab="convert" aria-label="Convert a GIF" title="Convert a GIF"><i class="ph ph-magic-wand"></i></button>
@@ -96,7 +103,9 @@
   <div class="view icons-view" data-view="icons">
     <div id="icon-browse">
       <div class="filters" id="icon-filters" role="group"></div>
+      <div class="filters sub" id="icon-topics" role="group"></div>
       <div class="icon-pack" id="icon-pack"></div>
+      <div class="gif-none" id="icon-none" hidden>No saved icons yet.</div>
     </div>
     <div class="icon-detail" id="icon-detail" hidden>
       <div class="detail-art">
@@ -299,8 +308,8 @@
   </div>
 
   <div class="view icons-view" data-view="gif" hidden>
-    <div class="gif-head"><div class="gif-all" id="gif-all"><input type="text" id="gif-find" spellcheck="false" autocomplete="off" aria-label="Search GIFs"><button type="button" class="btn" id="gif-find-go" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button><label for="gif-all-colours">Colours</label><input type="range" id="gif-all-colours" min="2" max="64" step="1"><output id="gif-all-out"></output><button type="button" class="btn" id="gif-all-apply">Apply</button></div><span class="gif-by">Powered by GIPHY</span></div>
-    <div id="gif-gallery"><div class="gif-grid" id="gif-grid"></div><div class="gif-none" id="gif-grid-none" hidden>Nothing found.</div><div class="gif-more-row"><button type="button" class="btn" id="gif-grid-more">More</button></div></div>
+    <div class="gif-head"><div class="gif-all" id="gif-all"><input type="text" id="gif-find" spellcheck="false" autocomplete="off" aria-label="Search GIFs"><button type="button" class="btn" id="gif-find-go" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button><button type="button" class="btn" id="gif-refresh" aria-label="Refresh" title="Refresh"><i class="ph ph-arrows-clockwise"></i></button><button type="button" class="btn" id="gif-filters-open" aria-label="Filters" title="Filters" aria-expanded="false"><i class="ph ph-faders"></i></button><div class="gif-filters" id="gif-filters" hidden><label for="gif-all-colours">Colours</label><input type="range" id="gif-all-colours" min="2" max="64" step="1"><output id="gif-all-out"></output><label>Shape</label><div class="seg icons" id="gif-all-shape" role="group"></div><label>Tint</label><div class="tints" id="gif-all-tint" role="group"></div><button type="button" class="btn" id="gif-all-apply">Apply</button></div></div><span class="gif-by">Powered by GIPHY</span></div>
+    <div id="gif-gallery"><div class="gif-grid" id="gif-grid"></div><div class="gif-limit" id="gif-limit" hidden><canvas class="pix" id="gif-limit-art" width="4" height="4"></canvas><div class="gif-limit-title">Out of Giphy calls</div><div id="gif-limit-note"></div></div><div class="gif-none" id="gif-grid-none" hidden>Nothing found.</div><div class="gif-more-row"><button type="button" class="btn" id="gif-grid-more">More</button></div></div>
     <div id="gif-saved" hidden><div class="gif-grid" id="gif-saved-grid"></div><div class="gif-none" id="gif-saved-none" hidden>No saved GIFs yet.</div></div>
     <div class="people" id="gif-make" hidden>
       <div class="detail-stage gif-stage" id="gif-stage">
@@ -315,6 +324,9 @@
         <button type="button" class="btn" id="gif-search-open"><i class="ph ph-magnifying-glass"></i>Search Giphy</button>
         <div class="row" id="gif-cols-row"><label for="gif-cols">Pixels</label><input type="range" id="gif-cols" min="16" max="160" step="4"><output id="gif-cols-out"></output></div>
         <div class="row"><label>Colours</label><div class="seg" id="gif-colours" role="group"></div></div>
+        <div class="row"><label>Shape</label><div class="seg icons" id="gif-shape" role="group"></div></div>
+        <div class="row"><label for="gif-zoom">Zoom</label><input type="range" id="gif-zoom" min="100" max="300" step="10"><output id="gif-zoom-out"></output></div>
+        <div class="row"><label>Tint</label><div class="tints" id="gif-tint" role="group"></div></div>
         <button type="button" class="btn" id="gif-keep" disabled><i class="ph ph-heart"></i>Save</button>
         <button type="button" class="btn primary" id="gif-save" disabled><i class="ph ph-download-simple"></i>Download GIF</button>
       </div>
@@ -349,10 +361,52 @@
     </div>
   </div>
 
+  <div class="view ui-view" data-view="ui" hidden>
+    <div class="ui-wall" id="ui-wall" hidden>
+      <div class="filters" id="ui-filters" role="group"></div>
+      <div class="ui-pins" id="ui-pins"></div>
+    </div>
+    <div class="ui-detail" id="ui-detail" hidden>
+      <div class="ui-detail-main">
+        <div class="detail-head"><button class="icon-btn" id="ui-back" aria-label="Back to the gallery"><i class="ph ph-arrow-left"></i></button><h2 id="ui-detail-name"></h2><span id="ui-detail-kind"></span></div>
+        <div class="ui-stage" id="ui-stage"><canvas id="ui-detail-canvas" class="pix"></canvas></div>
+      </div>
+      <div class="detail-side ui-detail-side">
+        <div class="ui-themes" id="ui-d-themes"></div>
+        <div class="row"><label>Big font</label><div class="dd" id="ui-d-display"></div></div>
+        <div class="row"><label>Heading font</label><div class="dd" id="ui-d-head"></div></div>
+        <div class="row"><label>Border</label><div class="dd" id="ui-d-border"></div></div>
+        <div class="row"><label>Shadow</label><div class="dd" id="ui-d-shadow"></div></div>
+        <div class="row"><label>Lead colour</label><div class="seg" id="ui-d-rot" role="group"></div></div>
+        <div class="ui-h">Words</div>
+        <div class="ui-words" id="ui-words"></div>
+        <button type="button" class="btn" id="ui-d-reset"><i class="ph ph-arrow-counter-clockwise"></i><span>Reset</span></button>
+        <div class="ui-h">Export</div>
+        <div class="row"><label>Background</label><div class="seg" id="ui-x-bg" role="group"></div></div>
+        <div class="row"><label>Width</label><div class="seg" id="ui-x-size" role="group"></div></div>
+        <div class="ui-exports" id="ui-exports">
+          <button type="button" class="btn primary" data-format="mov"><i class="ph ph-export"></i><span>MOV</span></button>
+          <button type="button" class="btn" data-format="mp4"><i class="ph ph-export"></i><span>MP4</span></button>
+          <button type="button" class="btn" data-format="gif"><i class="ph ph-export"></i><span>GIF</span></button>
+          <button type="button" class="btn" data-format="png"><i class="ph ph-export"></i><span>PNG frames</span></button>
+          <button type="button" class="btn" data-format="still"><i class="ph ph-image"></i><span>Still PNG</span></button>
+        </div>
+        <p class="status" id="ui-x-status"></p>
+      </div>
+    </div>
+    <aside class="ui-side" id="ui-side"></aside>
+    <div class="ui-main" id="ui-main">
+      <div class="ui-head"><h2 id="ui-title"></h2><span id="ui-count"></span></div>
+      <div class="ui-grid" id="ui-grid"></div>
+    </div>
+  </div>
+
   <footer class="foot">
     <button type="button" id="foot-type">Pixel Type</button>
     <button type="button" id="foot-gif">Pixel Gif</button>
     <button type="button" id="foot-cine">Pixel Cinema</button>
+    <button type="button" id="foot-ui">Pixel UI</button>
+    <button type="button" id="foot-icons">Pixel Icons</button>
     <a href="https://github.com/salmonroe17/pixel-type" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i>GitHub</a>
   </footer>
 

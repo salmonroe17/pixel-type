@@ -96,17 +96,47 @@ export function readGif(bytes, onFrame) {
 
 // ---------- pixel art ----------
 
+// The shapes a GIF can be cropped to. Each is cut from the middle of the picture; `ratio` is
+// width over height (none keeps the GIF's own), and `inside` says whether a point is part of the
+// shape, with u and v running -1 to 1 across it. Everything outside comes out see-through.
+const STAR_IN = 0.45, STAR_B = [Math.cos(Math.PI / 5), Math.sin(Math.PI / 5)];
+export const GIF_SHAPES = [
+  { id: 'full', name: 'Full' },
+  { id: 'circle', name: 'Circle', ratio: 1, inside: (u, v) => u * u + v * v <= 1 },
+  { id: 'square', name: 'Square', ratio: 1 },
+  { id: 'wide', name: 'Wide', ratio: 16 / 9 },
+  { id: 'tall', name: 'Tall', ratio: 9 / 16 },
+  { id: 'heart', name: 'Heart', ratio: 1, inside: (u, v) => { const x = u * 1.14, y = 0.12 - v * 1.12, k = x * x + y * y - 1; return k * k * k - x * x * y * y * y <= 0; } },
+  { id: 'star', name: 'Star', ratio: 1, inside: (u, v) => {
+    const x = u * 0.951, y = (v + 1) * 0.9045 - 1, r = Math.hypot(x, y), step = Math.PI * 2 / 5;
+    const t = Math.abs(((Math.atan2(x, -y) % step) + step) % step - step / 2), px = r * Math.cos(step / 2 - t), py = r * Math.sin(step / 2 - t);
+    // the tip is on the axis here; inside means on the centre's side of the edge from the tip to the notch
+    const nx = STAR_IN * STAR_B[0], ny = STAR_IN * STAR_B[1];
+    return (nx - 1) * py - ny * (px - 1) >= 0;
+  } },
+  { id: 'hexagon', name: 'Hexagon', ratio: 1, inside: (u, v) => Math.abs(v) <= 1 - Math.abs(u) / 2 },
+];
+
 // Every frame shrunk to `cols` pixels across, each pixel the average of the area it covers.
-export function shrinkGif(bytes, cols) {
+// `crop` is { shape: an id from GIF_SHAPES, zoom: 1 and up (how far in the crop is taken) }.
+export function shrinkGif(bytes, cols, crop = {}) {
   const frames = [], delays = [];
-  let w = 0, h = 0, W = 0, H = 0;
+  const shape = GIF_SHAPES.find((s) => s.id === crop.shape) || GIF_SHAPES[0], zoom = Math.max(1, crop.zoom || 1);
+  let w = 0, h = 0, W = 0, H = 0, cw = 0, ch = 0, x0 = 0, y0 = 0, keep = null;
   readGif(bytes, (rgba, delay, width, height) => {
-    if (!w) { W = width; H = height; w = Math.max(1, Math.min(cols, W)); h = Math.max(1, Math.round(H * w / W)); }
+    if (!w) {
+      W = width; H = height;
+      const ratio = shape.ratio || W / H;
+      cw = Math.max(1, Math.min(W, H * ratio) / zoom); ch = Math.max(1, cw / ratio); x0 = (W - cw) / 2; y0 = (H - ch) / 2;
+      w = Math.max(1, Math.min(cols, Math.round(cw))); h = Math.max(1, Math.round(w / ratio));
+      if (shape.inside) { keep = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) keep[y * w + x] = shape.inside((x + 0.5) / w * 2 - 1, (y + 0.5) / h * 2 - 1) ? 1 : 0; }
+    }
     const out = new Uint8Array(w * h * 4);
     for (let y = 0; y < h; y++) {
-      const ya = Math.floor(y * H / h), yb = Math.max(ya + 1, Math.floor((y + 1) * H / h));
+      const ya = Math.min(H - 1, Math.floor(y0 + y * ch / h)), yb = Math.min(H, Math.max(ya + 1, Math.floor(y0 + (y + 1) * ch / h)));
       for (let x = 0; x < w; x++) {
-        const xa = Math.floor(x * W / w), xb = Math.max(xa + 1, Math.floor((x + 1) * W / w));
+        if (keep && !keep[y * w + x]) continue;
+        const xa = Math.min(W - 1, Math.floor(x0 + x * cw / w)), xb = Math.min(W, Math.max(xa + 1, Math.floor(x0 + (x + 1) * cw / w)));
         let r = 0, g = 0, bl = 0, solid = 0;
         for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) {
           const o = (yy * W + xx) * 4;
@@ -121,8 +151,17 @@ export function shrinkGif(bytes, cols) {
   return { w, h, frames, delays, width: W, height: H };
 }
 
+// Tints: the whole GIF in shades of one colour, from near black through the colour to near white.
+export const GIF_TINTS = [
+  { id: 'none', name: 'No tint' }, { id: 'grey', name: 'Grey', colour: [150, 150, 150] }, { id: 'sepia', name: 'Sepia', colour: [196, 140, 84] },
+  { id: 'green', name: 'Green', colour: [110, 170, 60] }, { id: 'teal', name: 'Teal', colour: [46, 180, 170] }, { id: 'blue', name: 'Blue', colour: [70, 120, 230] },
+  { id: 'purple', name: 'Purple', colour: [150, 90, 220] }, { id: 'pink', name: 'Pink', colour: [240, 100, 170] }, { id: 'red', name: 'Red', colour: [225, 70, 70] }, { id: 'gold', name: 'Gold', colour: [235, 180, 50] },
+];
+const tinted = ([r, g, b], t) => { const l = (r * 0.3 + g * 0.59 + b * 0.11) / 255; return t.map((c) => Math.round(l < 0.5 ? c * (0.12 + l * 1.76) : c + (255 - c) * (l - 0.5) * 1.8)); };
+
 // Cuts the colours of all frames down to one shared palette of `colours` (median cut).
-export function reduceGif(small, colours) {
+// `tint` is an id from GIF_TINTS.
+export function reduceGif(small, colours, tint = 'none') {
   const sum = new Float64Array(32768 * 4);
   let clear = false;
   for (const f of small.frames) for (let o = 0; o < f.length; o += 4) {
@@ -158,6 +197,8 @@ export function reduceGif(small, colours) {
     for (const k of box) { r += sum[k * 4]; g += sum[k * 4 + 1]; b += sum[k * 4 + 2]; n += sum[k * 4 + 3]; }
     return n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : [0, 0, 0];
   });
+  const wash = (GIF_TINTS.find((t) => t.id === tint) || {}).colour;
+  if (wash) palette.forEach((c, i) => { palette[i] = tinted(c, wash); });
   const near = new Int16Array(32768).fill(-1);
   boxes.forEach(({ box }, i) => { for (const k of box) near[k] = i; });
   const transparent = clear ? palette.length : -1;
@@ -225,6 +266,6 @@ export function writeGif(art, scale = 1) {
 }
 
 // The whole job in one call.
-export function pixelGif(bytes, { cols = 64, colours = 16 } = {}) {
-  return reduceGif(shrinkGif(bytes, cols), colours);
+export function pixelGif(bytes, { cols = 64, colours = 16, shape = 'full', zoom = 1, tint = 'none' } = {}) {
+  return reduceGif(shrinkGif(bytes, cols, { shape, zoom }), colours, tint);
 }
