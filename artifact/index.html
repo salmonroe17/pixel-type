@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel sets viewer</title>
+<meta name="claude:search" content="A viewer for animated pixel-art green-screen sets: a cafe, a throne room, a forge and more. Shows one set playing, steps through the rest, and splits each into the part behind a person and the part in front. Dark purple page with a large pixel scene. Also: pixel backdrops, video backgrounds.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<style>
+:root { color-scheme: dark; --bg: #1b1036; --panel: #24174a; --raised: #33226a; --line: #4b3794; --text: #f4efff; --yellow: #ffd23f; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1100px; margin: auto; padding: 20px 16px 32px; }
+header, .row { display: flex; align-items: center; gap: 12px; }
+h1 { flex: 1; margin: 0; --s: 2; }
+.stage { margin: 16px 0; border: 3px solid var(--line); background: repeating-conic-gradient(#2c1d5a 0 25%, #24174a 0 50%) 0 0 / 32px 32px; }
+.stage canvas { display: block; width: 100%; image-rendering: pixelated; }
+button { min-height: 44px; min-width: 44px; padding: 8px 14px; border: 3px solid var(--line); background: var(--raised); color: var(--text); font-size: 20px; cursor: pointer; }
+button:hover { background: #432d87; }
+button[aria-pressed=true] { background: var(--yellow); border-color: var(--yellow); color: var(--bg); }
+button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.row { flex-wrap: wrap; }
+.px { display: inline-flex; flex-wrap: wrap; gap: 4px calc(5px * var(--s, 1)); vertical-align: middle; }
+.px i { background: currentColor; -webkit-mask: var(--m) 0 0 / 100% 100%; mask: var(--m) 0 0 / 100% 100%; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="name"></h1>
+    <button id="prev" aria-label="Previous set"><i class="ph ph-caret-left"></i></button>
+    <button id="next" aria-label="Next set"><i class="ph ph-caret-right"></i></button>
+  </header>
+  <div class="stage"><canvas id="view" width="240" height="135" role="img"></canvas></div>
+  <div class="row" id="parts"></div>
+</main>
+<script type="module">
+import { catalog, paint, FPS, BEHIND, IN_FRONT } from './src/library.js';
+import gummy from './src/fonts/gummy.js';
+
+const $ = (id) => document.getElementById(id);
+// Words in the project's own Gummy letters; the real text stays readable to a screen reader.
+function write(node, text) {
+  const s = Number(getComputedStyle(node).getPropertyValue('--s')) || 1, box = document.createElement('span');
+  box.className = 'px'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', text);
+  for (const word of text.split(' ')) {
+    const gs = [...word].map((ch) => gummy.glyphs[ch]).filter(Boolean), w = gs.reduce((n, g) => n + g.w + 1, -1), c = document.createElement('canvas');
+    c.width = w; c.height = gummy.height;
+    const g2 = c.getContext('2d'); let x = 0;
+    for (const g of gs) { g.rows.forEach((row, y) => row.forEach((on, i) => { if (on) g2.fillRect(x + i, y, 1, 1); })); x += g.w + 1; }
+    const i = document.createElement('i');
+    i.style.cssText = `--m:url(${c.toDataURL()});width:${w * s}px;height:${gummy.height * s}px`;
+    box.append(i);
+  }
+  node.replaceChildren(box);
+}
+
+const sets = catalog().filter((c) => c.kind === 'sets');
+const PARTS = [['Whole set', undefined], ['Behind you', BEHIND], ['In front of you', IN_FRONT]];
+let at = Math.max(0, sets.findIndex((s) => s.id === location.hash.slice(1))), part = 0, shown = '';
+function show() { write($('name'), sets[at].name); $('view').setAttribute('aria-label', sets[at].name); shown = ''; }
+const step = (d) => { at = (at + d + sets.length) % sets.length; show(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+PARTS.forEach(([label], i) => {
+  const b = document.createElement('button');
+  b.setAttribute('aria-pressed', i === part); write(b, label);
+  b.onclick = () => { part = i; shown = ''; [...$('parts').children].forEach((x, k) => x.setAttribute('aria-pressed', k === i)); };
+  $('parts').append(b);
+});
+show();
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function tick(now) {
+  const f = still.matches ? 0 : Math.floor(now / 1000 * FPS), key = `${at}/${part}/${f}`;
+  if (key !== shown) { shown = key; paint($('view'), sets[at].id, f / FPS, { layers: PARTS[part][1] }); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

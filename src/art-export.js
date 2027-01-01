@@ -3,11 +3,10 @@
 // (export-node.js) and the web copy (app/web-worker.js); keep it free of browser and Node APIs.
 import { SETS, stack } from './art-parts.js';
 import { ART_FPS } from './art-kit.js';
+import { BEHIND, IN_FRONT } from './library.js';
 import { slugOf } from './export-args.js';
 
-// What a person stands in front of, and what is laid over them.
-const BACK = ['sky', 'far', 'mid', 'near'], FRONT = ['front', 'light'];
-export const SET_PARTS = [['background', 'Behind you', BACK], ['foreground', 'In front of you', FRONT]];
+export const SET_PARTS = [['background', 'Behind you', BEHIND], ['foreground', 'In front of you', IN_FRONT]];
 const SECONDS = 12;
 
 // spec: { set, part, scale, green }. `part` is 'background', 'foreground' or 'all'; `scale` is how many

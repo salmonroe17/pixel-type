@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node scripts/check.js"
+    "check": "node scripts/check.js",
+    "library": "node scripts/build-library.js"
   },
   "dependencies": {
     "@phosphor-icons/web": "^2.1.2"

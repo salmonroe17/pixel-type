@@ -1,12 +1,16 @@
 // Checks the drawn fonts for mistakes and renders a specimen sheet to look at.
 import { spawnSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
 import { FONT_LIST, ICON_LIST, renderStill, clipInfo } from '../src/engine.js';
 import { ICON_PROBLEMS } from '../src/icons.js';
 import { PICTURE_PROBLEMS, PICTURE_LIST } from '../src/pictures.js';
 import { topicProblems } from '../src/icon-topics.js';
+import { catalogText } from './build-library.js';
 import { UI_PAGES, UI_THEMES, renderUi } from '../src/ui.js';
 
 let bad = 0;
+const listFile = new URL('../src/catalog.json', import.meta.url);
+if (!existsSync(listFile) || readFileSync(listFile, 'utf8') !== catalogText()) { console.log('PROBLEM', 'src/catalog.json is out of date: npm run library'); bad++; }
 for (const f of FONT_LIST) for (const p of f.problems) { console.log('PROBLEM', p); bad++; }
 for (const p of ICON_PROBLEMS) { console.log('PROBLEM', p); bad++; }
 for (const i of ICON_LIST) if (!i.bm) { console.log('PROBLEM', `icon ${i.id} did not load`); bad++; }
