@@ -83,6 +83,7 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D48 | 25 more scenes for nature (autumn woods, bamboo, cherry blossom, sunflowers, wheat, jungle, river, lily pond, snowy woods, mushrooms, northern lights), water (pier, reef, sea stacks, sailboats, surf, lagoon huts, kelp, moonlit beach, whale) and city (neon street, bridge, rooftops, waterfront, funfair), each with a look. The striped lawn moves and the mothership was redrawn | 2026-12-31 |
 | D49 | Generated looks must be readable: `readability` in the engine scores the words against what is behind them (0 to 100, not WCAG), and `mixLook` recolours a look that scores under the gallery's Contrast slider (default 50) | 2026-12-31 |
 | D50 | The Scenes and Colours views get a second row of filters: scenes by kind, colours by kind | 2026-12-31 |
+| D51 | 60 hand-made looks that scored under 50 for readability were recoloured; every recommended look now scores 50 or more | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan
