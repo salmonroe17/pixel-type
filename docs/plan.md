@@ -1,6 +1,6 @@
 # Pixel Type: plan
 
-**Status:** 2026-12-31. 24 fonts, 90 recommended looks plus endless generated ones, 30 skies, 20 kinds of scenery, 22 effects, 311 icons in coloured versions and 12 pictures built. The gallery has a cartridge hero, favourites, refresh, view more and your-own-text. 2 questions open.
+**Status:** 2026-12-31. 24 fonts, 123 recommended looks plus endless generated ones, 30 skies, 53 kinds of scenery, 24 effects, 311 icons in coloured versions and 12 pictures built. The gallery has a cartridge hero, favourites, refresh, view more and your-own-text. 2 questions open.
 
 ## Summary
 
@@ -78,6 +78,7 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D43 | Command line gained `gif` and `still` formats and `--look`, `--random`, `--options`, `--out`; a `pixel-type` skill uses them to make titles from any chat | 2026-12-31 |
 | D44 | README written with a code-drawn comic and real screenshots (`scripts/comic.js`, `scripts/shots.js`) | 2026-12-31 |
 | D45 | Layered export: background (sky, scenery, pattern, effects), illustrations (scattered icons and pictures) and text (words, small lines, the icon beside them) as separate full-size clips in one folder. Blank layers are left out. In the Output tab and `--layers` | 2026-12-31 |
+| D46 | Scenery without clouds: 33 new kinds (8 mountains, grass and sunsets; 16 space; 4 water; 5 castles and old stones) and 2 effects (stars flying by, meteor shower). 33 new looks use them, and the 5 cloud looks moved to other scenery. Cloud banks stays as one choice in the editor | 2026-12-31 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

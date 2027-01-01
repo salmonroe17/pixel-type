@@ -77,6 +77,42 @@ function trees(x, y, ground, gap, seed, min, max) {
   return 0;
 }
 
+// A palm leaning `lean` to the right. Returns 2 for the trunk, 1 for a frond, 0 for nothing.
+function palm(x, y, bx, base, h, lean, k) {
+  const up = base - y;
+  if (up < 0 || up > h * 1.3) return 0;
+  const cx = (u) => bx + lean * (u / h) ** 2 * h * 0.45;
+  if (up <= h && Math.abs(x - cx(up)) <= 1.2 * k) return 2;
+  const dx = x - cx(h), dy = y - (base - h);
+  for (const [s, R] of [[1, 0.5], [-1, 0.5], [1, 0.3], [-1, 0.3], [1, 0.16], [-1, 0.16]]) {
+    const t = (dx * s) / (R * h);
+    if (t < 0 || t > 1) continue;
+    const curve = R * h * (R > 0.4 ? -0.35 * t + 1.1 * t * t : R > 0.2 ? -1.1 * t + 1.5 * t * t : -2.6 * t + 1.6 * t * t);
+    if (Math.abs(dy - curve) < 1.3 * k) return 1;
+    if (dy > curve && dy < curve + 4 * k * Math.sin(t * Math.PI) && Math.floor(x / Math.max(1, k)) % 2 === 0) return 1;
+  }
+  return 0;
+}
+// A castle: towers as [offset, half width, height, roof height] in units of k, joined by a wall
+// `span` wide and `wallH` high. The first tower flies the flag. cols = { wall, dark, lit, flag, roof }.
+function fort(x, y, cx, base, k, T, cols, span, wallH) {
+  const up = base - y;
+  if (up < 0) return null;
+  for (const [ox, hw, th, rh] of T) {
+    const dx = x - (cx + ox * k), w = hw * k, h = th * k, r = rh * k;
+    if (ox === 0 && up >= h + r && up < h + r + 8 * k) { if (Math.abs(dx) < 0.8 * k) return cols.dark; if (dx > 0 && dx < 6 * k && up >= h + r + 4 * k) return cols.flag; }
+    if (Math.abs(dx) > w + 1.5 * k) continue;
+    if (up >= h && up < h + r) { if (Math.abs(dx) <= (w + 1.5 * k) * (1 - (up - h) / r)) return dx > 0 ? mix(cols.roof, BLACK, 0.3) : cols.roof; continue; }
+    if (Math.abs(dx) > w) continue;
+    if (up < h) return Math.abs(dx) < 1.1 * k && ((up > h * 0.62 && up < h * 0.62 + 3.5 * k) || (h > 34 * k && up > h * 0.3 && up < h * 0.3 + 3.5 * k)) ? cols.lit : dx > w * 0.3 ? cols.dark : cols.wall;
+  }
+  if (Math.abs(x - cx) < span * k && up < wallH * k) {
+    if (up > (wallH - 2) * k && Math.floor(x / (1.5 * k)) % 2) return null;
+    return Math.abs(x - cx) < 3 * k && up < wallH * 0.6 * k ? mix(cols.dark, BLACK, 0.5) : cols.wall;
+  }
+  return null;
+}
+
 // Scenery: each returns the colour of a cell, or null to let the sky show.
 // G = { GW, GH, step, top, bottom } where top and bottom are the sky's end colours.
 const SCENERY = {
@@ -337,6 +373,535 @@ const SCENERY = {
       return null;
     };
   }],
+  // ---- Mountains, grass and sunsets ----
+  alps: ['Snowy peaks', (G) => {
+    const far = mix(G.bottom, C('#8a96d8'), 0.55), mid = C('#4a4f8a'), midD = C('#363a70'), near = C('#1c1e44'), snow = C('#f6f9ff'), snowS = C('#b4c6ee');
+    const peak = (x, seed, gap, base, amp) => base - (ridge(x, seed, gap) * 0.8 + ridge(x, seed + 1, 4) * 0.2) * amp;
+    return (x, y) => {
+      if (y >= peak(x, 141, 10, G.GH * 0.97, G.GH * 0.24)) return near;
+      const b = peak(x, 143, 19, G.GH * 0.84, G.GH * 0.6);
+      if (y >= b) {
+        const shade = peak(x + 1, 143, 19, G.GH * 0.84, G.GH * 0.6) > b;
+        if (b < G.GH * 0.58 && y - b < G.GH * 0.07 * (0.6 + rnd(Math.floor(x / 2), 7))) return shade ? snowS : snow;
+        return shade ? midD : mid;
+      }
+      const a = peak(x + 40, 145, 27, G.GH * 0.72, G.GH * 0.5);
+      if (y >= a) return y - a < 3 && a < G.GH * 0.42 ? snowS : far;
+      return null;
+    };
+  }],
+  ridges: ['Misty ridges', (G) => {
+    const hazy = mix(G.bottom, C('#8a7ad8'), 0.55), cols = [0, 1, 2, 3, 4].map((n) => mix(hazy, C('#140f33'), n * 0.24));
+    return (x, y) => {
+      for (let n = 4; n >= 0; n--) {
+        const top = G.GH * (0.46 + n * 0.12) - (ridge(x + n * 43, 150 + n, 34 - n * 4, true) * 0.8 + ridge(x, 156 + n, 7, true) * 0.2) * G.GH * 0.2;
+        if (y >= top) return cols[n];
+      }
+      return null;
+    };
+  }],
+  meadow: ['Meadow', (G) => {
+    const g1 = C('#8ee06a'), g2 = C('#4fb955'), g3 = C('#2f9a52'), far = mix(C('#3f9a6a'), G.bottom, 0.35), stem = C('#2a7a3f'), heads = [C('#ffd23f'), C('#ff8fc7'), WHITE, C('#ff6b6b')];
+    const ground = (x) => G.GH * 0.82 - ridge(x, 161, 52, true) * G.GH * 0.07;
+    const flower = (x) => (rnd(x, 163) > 0.9 ? 3 + Math.floor(rnd(x, 164) * 5) : 0);
+    return (x, y) => {
+      const g = ground(x), up = g - y;
+      if (y >= g) return Math.floor((y - g) / 3) % 2 ? (rnd(x, y) > 0.9 ? g1 : g2) : g3;
+      const h = flower(x);
+      if (h && up <= h) return up > h - 1.5 ? heads[x % 4] : stem;
+      for (const d of [-1, 1]) { const hn = flower(x + d), un = ground(x + d) - y; if (hn && un <= hn && un > hn - 1.5 && un > hn - 0.6) return heads[(x + d) % 4]; }
+      if (up <= 1 + rnd(x, 162) * 3.5) return rnd(x, 166) > 0.5 ? g1 : g2;
+      return y >= G.GH * 0.74 - ridge(x + 50, 165, 46, true) * G.GH * 0.16 ? far : null;
+    };
+  }],
+  lawn: ['Striped lawn', (G) => {
+    const a = C('#6fd06a'), b = C('#3fae56'), hedge = C('#1f7a40'), hedgeL = C('#2f9a52'), hz = Math.round(G.GH * 0.66), k = G.GH / 90;
+    return (x, y) => {
+      if (y >= hz) { const d = y - hz + 1.5; return Math.floor(((x - G.GW / 2) / d) * 2.4) & 1 ? a : b; }
+      const top = hz - (4 + ridge(x, 171, 6, true) * 4) * k;
+      return y >= top ? (y - top < 1.5 || rnd(x, y) > 0.9 ? hedgeL : hedge) : null;
+    };
+  }],
+  lake: ['Mountain lake', (G) => {
+    const rock = C('#4a4f8a'), rockD = C('#2c2f5e'), snow = C('#f6f9ff'), water = C('#2a6ac8'), refl = C('#1f3f86'), glint = C('#8fd0ff'), shore = C('#1c4a34');
+    const hz = Math.round(G.GH * 0.62), m = (x) => hz - 2 - (ridge(x, 181, 15) * 0.75 + ridge(x, 182, 5) * 0.25) * G.GH * 0.4;
+    return (x, y) => {
+      if (y < hz) {
+        const t = m(x);
+        if (y >= hz - 2) return shore;
+        if (y < t) return null;
+        return y - t < 3 && t < hz - G.GH * 0.22 ? snow : m(x + 1) > t ? rockD : rock;
+      }
+      const d = y - hz, sx = x + (d % 2 ? 1 : -1) * ((G.step >> 2) % 2);
+      if (d % 4 === 2 && (x + (G.step >> 1) + d * 5) % 17 < 4) return glint;
+      return hz - d * 1.5 >= m(sx) ? refl : water;
+    };
+  }],
+  sundown: ['Big sunset', (G) => {
+    const sun = [C('#fff7a8'), C('#ffd23f'), C('#ff9f43'), C('#ff6a4d'), C('#e0407a')], glow = mix(G.bottom, C('#ffd23f'), 0.5), h1 = C('#3a1a4a'), h2 = C('#1a0c2a');
+    const cx = G.GW / 2, cy = G.GH * 0.8, r = G.GH * 0.44;
+    return (x, y) => {
+      if (y >= G.GH * 0.93 - ridge(x + 20, 192, 26, true) * G.GH * 0.1) return h2;
+      if (y >= G.GH * 0.84 - ridge(x, 191, 38, true) * G.GH * 0.12) return h1;
+      if (inDisc(x, y, cx, cy, r)) return sun[Math.min(4, Math.floor(((y - (cy - r)) / (r * 1.05)) * 5))];
+      return inDisc(x, y, cx, cy, r + 5) && (x + y) % 2 === 0 ? glow : null;
+    };
+  }],
+  savanna: ['Savanna', (G) => {
+    const sunA = C('#fff27a'), sunB = C('#ffb347'), dark = C('#1c0f1a'), grass = C('#3a2420'), k = G.GH / 90, base = Math.round(G.GH * 0.86);
+    const sx = G.GW * 0.32, sy = G.GH * 0.66, sr = G.GH * 0.24;
+    const acacia = (x, y, cx, h) => {
+      const up = base - y, dx = x - cx - up * 0.12;
+      if (up < 0 || up > h * 1.1) return false;
+      if (up < h * 0.62) return Math.abs(dx) < 1.4 * k;
+      if (up < h * 0.86 && Math.abs(Math.abs(dx) - (up - h * 0.6) * 1.1) < 1.2 * k) return true;
+      return ((dx) / (h * 0.8)) ** 2 + ((up - h * 0.94) / (h * 0.15)) ** 2 <= 1;
+    };
+    return (x, y) => {
+      if (y >= base) return rnd(x, y) > 0.9 ? grass : dark;
+      if (base - y <= rnd(x, 195) * 3 * k) return dark;
+      if (acacia(x, y, G.GW * 0.72, 44 * k) || acacia(x, y, G.GW * 0.14, 24 * k) || acacia(x, y, G.GW * 0.93, 18 * k)) return dark;
+      return inDisc(x, y, sx, sy, sr) ? (y < sy - sr * 0.3 ? sunA : sunB) : null;
+    };
+  }],
+  palms: ['Palm sunset', (G) => {
+    const sun = [C('#fff7a8'), C('#ffd23f'), C('#ff9f43'), C('#ff5d8f')], sea = C('#3a1f7a'), seaL = C('#ff9f43'), dark = C('#160a26'), k = G.GH / 90;
+    const hz = Math.round(G.GH * 0.74), cx = G.GW / 2, r = G.GH * 0.26;
+    return (x, y) => {
+      if (y >= G.GH * 0.95 - ridge(x, 197, 30, true) * 4 * k) return dark;
+      if (palm(x, y, G.GW * 0.14, G.GH * 0.96, 52 * k, 0.5, k) || palm(x, y, G.GW * 0.88, G.GH * 0.96, 40 * k, -0.45, k) || palm(x, y, G.GW * 0.03, G.GH * 0.96, 30 * k, 0.3, k)) return dark;
+      if (y >= hz) { const d = y - hz; return d % 2 === 0 && Math.abs(x - cx) < r * 0.8 - d * 0.6 + ((x + (G.step >> 1)) % 3) ? seaL : sea; }
+      return inDisc(x, y, cx, hz, r) ? sun[Math.min(3, Math.floor(((y - (hz - r)) / r) * 4))] : null;
+    };
+  }],
+
+  // ---- Space ----
+  ringed: ['Ringed giant', (G) => {
+    const bands = ['#f6d08a', '#e8a85a', '#f2c14e', '#d98a3d', '#f6d08a', '#c87a4a'].map(C), ringA = C('#fff1c1'), ringB = C('#c8a878'), moon = C('#b8c8ee'), moonD = C('#7a8ac0');
+    const cx = G.GW * 0.7, cy = G.GH * 0.68, r = G.GH * 0.46, ca = Math.cos(-0.32), sa = Math.sin(-0.32), mx = G.GW * 0.14, my = G.GH * 0.24, mr = G.GH * 0.07;
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, u = dx * ca + dy * sa, v = -dx * sa + dy * ca, q = (u / (r * 1.95)) ** 2 + (v / (r * 0.42)) ** 2;
+      const onRing = (q > 0.5 && q < 0.72) || (q > 0.78 && q < 1), inside = inDisc(x, y, cx, cy, r);
+      if (onRing && (v > 0 || !inside)) return q > 0.78 ? ringB : ringA;
+      if (inside) { const c = bands[Math.abs(Math.floor((v + r) / (r / 4.5))) % 6]; return dx + dy > r * 0.55 ? mix(c, BLACK, 0.4) : c; }
+      if (inDisc(x, y, mx, my, mr)) return x - mx + (y - my) > mr * 0.4 ? moonD : moon;
+      return null;
+    };
+  }],
+  alien: ['Alien world', (G) => {
+    const ground = C('#2a7a8a'), groundD = C('#1a4a66'), pit = C('#123050'), spire = C('#5a2a8a'), spireL = C('#9a5ad8'), glow = C('#7dffb0'), m1 = C('#ffc9e8'), m1d = C('#d88ac0'), m2 = C('#9affd8');
+    const k = G.GH / 90, base = Math.round(G.GH * 0.8);
+    const SP = [[0.1, 46, 5], [0.22, 24, 4], [0.8, 58, 6], [0.92, 30, 4], [0.66, 18, 3]];
+    return (x, y) => {
+      if (y >= base) {
+        const gx = Math.floor(x / (14 * k)), gy = Math.floor((y - base) / (5 * k));
+        const px = (gx + 0.3 + rnd(gx, gy + 300) * 0.4) * 14 * k, py = base + (gy + 0.5) * 5 * k;
+        if (((x - px) / (4 * k)) ** 2 + ((y - py) / (1.4 * k)) ** 2 <= 1) return pit;
+        return y - base < 1.5 ? ground : rnd(x, y) > 0.92 ? ground : groundD;
+      }
+      const up = base - y;
+      for (const [px, h, w] of SP) {
+        const dx = x - px * G.GW + Math.sin(up / (7 * k) + px * 9) * 2 * k, hh = h * k;
+        if (up >= hh) { if (inDisc(x + Math.sin(hh / (7 * k) + px * 9) * 2 * k, y, px * G.GW, base - hh - 2 * k, 1.8 * k)) return (G.step + Math.floor(px * 40)) % 12 < 8 ? glow : spireL; continue; }
+        if (Math.abs(dx) <= w * k * (1 - up / hh) + 0.8) return dx < 0 ? spireL : spire;
+      }
+      if (inDisc(x, y, G.GW * 0.72, G.GH * 0.26, G.GH * 0.17)) return Math.floor(y / (3 * k)) % 3 === 0 || x - G.GW * 0.72 + (y - G.GH * 0.26) > G.GH * 0.1 ? m1d : m1;
+      return inDisc(x, y, G.GW * 0.45, G.GH * 0.14, G.GH * 0.05) ? m2 : null;
+    };
+  }],
+  blackhole: ['Black hole', (G) => {
+    const hole = C('#05030a'), hot = [C('#fff7c8'), C('#ffd23f'), C('#ff8a2a'), C('#e0407a'), C('#7a2ad8')], cx = G.GW / 2, cy = G.GH * 0.5, r0 = G.GH * 0.17;
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), ey = dy * 3.4, rr = Math.hypot(dx, ey);
+      const inDisk = rr > r0 * 1.35 && rr < r0 * 4.6;
+      if (inDisk && (dy > 0 || r > r0)) {
+        const t = (rr - r0 * 1.35) / (r0 * 3.25), swirl = Math.sin(Math.atan2(ey, dx) * 3 + rr * 0.22 - G.step * 0.3);
+        if (t > 0.8 && (x + y) % 2) return null;
+        const c = hot[Math.min(4, Math.floor(t * 5))];
+        return swirl > -0.25 ? c : mix(c, BLACK, 0.4);
+      }
+      if (r <= r0) return hole;
+      if (r <= r0 + 1.6) return hot[0];
+      return null;
+    };
+  }],
+  galaxy: ['Spiral galaxy', (G) => {
+    const core = C('#fff7c8'), cols = [C('#ffd9a8'), C('#ff9fd8'), C('#9a8aff'), C('#5a6ae0')], cx = G.GW / 2, cy = G.GH * 0.5, R = G.GH * 0.78;
+    return (x, y) => {
+      const dx = x - cx, dy = (y - cy) * 1.9 + dx * 0.25, r = Math.hypot(dx, dy);
+      if (r > R) return null;
+      if (r < R * 0.1) return core;
+      const arm = Math.sin(2 * Math.atan2(dy, dx) - Math.log(r + 1) * 4.2 + G.step * 0.07), t = r / R;
+      if (arm + (rnd(x, y) - 0.5) * 0.9 > 0.1 + t * 0.6) return rnd(x, y + 9) > 0.93 ? WHITE : cols[Math.min(3, Math.floor(t * 4.4))];
+      return r < R * 0.2 && rnd(x, y) > 0.4 ? cols[0] : null;
+    };
+  }],
+  battle: ['Space battle', (G) => {
+    const k = Math.max(1, Math.round(G.GH / 50)), A = C('#6ad8ff'), Ad = C('#2a6aa8'), B = C('#ff5a6a'), Bd = C('#8a1f3a'), win = C('#fff7c8'), flame = [C('#ffd23f'), C('#ff8a2a')], boom = [C('#fff7c8'), C('#ffd23f'), C('#ff8a2a'), C('#e0407a')];
+    const BIG = ['..##.........', '.####........', '########.....', '###########..', '#############', '###########..', '########.....', '.####........', '..##.........'];
+    const SMALL = ['##....', '.###..', '######', '.###..', '##....'];
+    // x, y as fractions, sprite, side (1 flies right), which lasers it fires
+    const ships = [[0.13, 0.3, BIG, 1], [0.08, 0.68, SMALL, 1], [0.24, 0.84, SMALL, 1], [0.87, 0.62, BIG, -1], [0.9, 0.2, SMALL, -1], [0.76, 0.9, SMALL, -1]];
+    const booms = [[0.55, 0.28, 0], [0.42, 0.72, 9], [0.63, 0.86, 17]];
+    return (x, y) => {
+      for (let n = 0; n < ships.length; n++) {
+        const [fx, fy, spr, side] = ships[n], w = spr[0].length, h = spr.length;
+        const ox = Math.round(fx * G.GW - (w * k) / 2), oy = Math.round(fy * G.GH - (h * k) / 2) + ((G.step + n * 5) % 16 < 8 ? 0 : k);
+        const lx = Math.floor((x - ox) / k), ly = Math.floor((y - oy) / k), col = side > 0 ? lx : w - 1 - lx;
+        if (ly >= 0 && ly < h && col >= 0 && col < w && spr[ly][col] === '#') return ly === (h >> 1) && col === w - 4 ? win : ly > (h >> 1) ? (side > 0 ? Ad : Bd) : side > 0 ? A : B;
+        // Engine flame behind, laser ahead.
+        if (ly === (h >> 1) && col < 0 && col >= -2 && (G.step + n) % 2 === 0) return flame[-col - 1];
+        const shot = (G.step + n * 7) % 18;
+        if (shot < 6 && Math.abs(y - (oy + (h >> 1) * k)) < Math.max(1, k * 0.6)) {
+          const ahead = side > 0 ? x - (ox + w * k) : ox - x;
+          if (ahead > shot * G.GW * 0.09 && ahead < shot * G.GW * 0.09 + G.GW * 0.12) return side > 0 ? A : B;
+        }
+      }
+      for (const [bx, by, off] of booms) {
+        const t = (G.step + off) % 26;
+        if (t > 9) continue;
+        const d = Math.hypot(x - bx * G.GW, y - by * G.GH), r = (1.5 + t * 0.9) * k;
+        if (d <= r && d > r - 2.2 * k - (t < 3 ? 9 : 0) && (t < 6 || (x + y) % 2)) return boom[Math.min(3, Math.floor(t / 2.5))];
+      }
+      return null;
+    };
+  }],
+  asteroids: ['Asteroid field', (G) => {
+    const lit = C('#b8a898'), mid = C('#8a7868'), dark = C('#4a3e3a'), k = G.GH / 90;
+    const R = Array.from({ length: 11 }, (_, n) => ({ px: rnd(n, 401), py: 0.08 + rnd(n, 402) * 0.84, r: (3 + rnd(n, 403) * (n % 4 === 0 ? 11 : 5)) * k, v: 0.04 + rnd(n, 404) * 0.12, n }));
+    return (x, y) => {
+      for (const a of R) {
+        const span = G.GW + 40 * k, cx = ((a.px * span + G.step * a.v * k) % span) - 20 * k, cy = a.py * G.GH, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+        if (d > a.r * 1.2) continue;
+        const edge = a.r * (0.78 + 0.22 * rnd(Math.floor((Math.atan2(dy, dx) + Math.PI) * 2.2), a.n + 410));
+        if (d > edge) continue;
+        if (inDisc(x, y, cx - a.r * 0.25, cy + a.r * 0.1, a.r * 0.22)) return dark;
+        return dx + dy > a.r * 0.35 ? dark : dx + dy < -a.r * 0.5 ? lit : mid;
+      }
+      return null;
+    };
+  }],
+  earthrise: ['Earthrise', (G) => {
+    const dust = C('#9a9aa8'), dustL = C('#c8c8d4'), dustD = C('#5a5a6c'), sea = C('#2a6ad8'), seaL = C('#4a9af0'), land = C('#3fae56'), landD = C('#2a7a4a'), ice = C('#f4fbff'), night = C('#0f1f4a');
+    const k = G.GH / 90, cx = G.GW * 0.66, cy = G.GH * 0.36, r = G.GH * 0.25;
+    return (x, y) => {
+      const g = G.GH * 0.8 - ridge(x, 201, 34, true) * G.GH * 0.1;
+      if (y >= g) {
+        const gx = Math.floor(x / (18 * k)), gy = Math.floor((y - G.GH * 0.72) / (7 * k));
+        const px = (gx + 0.25 + rnd(gx, gy + 500) * 0.5) * 18 * k, py = G.GH * 0.72 + (gy + 0.5) * 7 * k, q = ((x - px) / (5 * k)) ** 2 + ((y - py) / (1.8 * k)) ** 2;
+        if (q <= 1 && y > g + 2) return y < py ? dustD : dustL;
+        return y - g < 1.5 ? dustL : rnd(x, y) > 0.93 ? dustD : dust;
+      }
+      if (!inDisc(x, y, cx, cy, r)) return null;
+      const dx = x - cx, dy = y - cy;
+      if (dx * 0.9 + dy * 0.5 > r * 0.42) return night;
+      if (Math.abs(dy) > r * 0.86) return ice;
+      const n = ridge(x + ridge(y, 204, 6, true) * 9, 203, 8, true) + ridge(y + x * 0.3, 205, 7, true);
+      return n > 1.12 ? (n > 1.3 ? landD : land) : (x + y) % 7 === 0 ? seaL : sea;
+    };
+  }],
+  nebula: ['Nebula', (G) => {
+    const a = C('#ff6ad8'), b = C('#9a5aff'), c = C('#3ad8d8'), d = C('#ffd9f4');
+    return (x, y) => {
+      const sx = x + G.step * 0.04, n = ridge(sx + ridge(y, 211, 13, true) * 22, 212, 24, true) * 0.6 + ridge(y + ridge(sx, 213, 15, true) * 18, 214, 19, true) * 0.4;
+      const t = n + (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.14, hue = ridge(sx * 0.7 + y, 215, 40, true);
+      if (t < 0.56) return null;
+      if (t > 0.8) return d;
+      return t > 0.68 ? (hue > 0.5 ? a : c) : hue > 0.5 ? b : mix(b, c, 0.5);
+    };
+  }],
+  twinsuns: ['Twin suns', (G) => {
+    const s1 = C('#ffb347'), s1b = C('#ff7a3a'), s2 = C('#f4fbff'), s2b = C('#a8d8ff'), d1 = C('#c8506a'), d2 = C('#8a2a5a'), d3 = C('#4a1440'), rock = C('#2a0c2a'), k = G.GH / 90;
+    return (x, y) => {
+      const c = G.GH * 0.94 - ridge(x + 9, 223, 28, true) * G.GH * 0.12, b = G.GH * 0.84 - ridge(x, 222, 40, true) * G.GH * 0.14;
+      if (y >= c) return y - c < 1 ? d1 : d3;
+      const up = c - y, kx = Math.floor(x / (46 * k)), rx = kx * 46 * k + 12 * k + rnd(kx, 224) * 20 * k, rh = (12 + rnd(kx, 225) * 22) * k;
+      if (up < rh && Math.abs(x - rx) <= (2.5 * k) * (1.2 - up / rh) + (up > rh * 0.7 && up < rh * 0.9 ? 2 * k : 0)) return rock;
+      if (y >= b) return y - b < 1 ? mix(d1, WHITE, 0.3) : rnd(x, y) > 0.94 ? d1 : d2;
+      if (inDisc(x, y, G.GW * 0.56, G.GH * 0.4, G.GH * 0.09)) return y > G.GH * 0.42 ? s2b : s2;
+      return inDisc(x, y, G.GW * 0.34, G.GH * 0.6, G.GH * 0.22) ? (y > G.GH * 0.62 ? s1b : s1) : null;
+    };
+  }],
+  wormhole: ['Wormhole', (G) => {
+    const cols = [C('#7dffb0'), C('#3ad8ff'), C('#9a5aff'), C('#ff6ad8')], cx = G.GW / 2, cy = G.GH / 2, dark = C('#05030a');
+    return (x, y) => {
+      const dx = x - cx, dy = (y - cy) * 1.25, r = Math.hypot(dx, dy);
+      if (r < G.GH * 0.06) return dark;
+      const ring = Math.log(r) * 5 - G.step * 0.16, f = ring - Math.floor(ring), seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 16 + Math.floor(ring) * 0.5);
+      if (f < 0.34) return cols[((Math.floor(ring) % 4) + 4) % 4];
+      return f < 0.5 && seg % 2 === 0 ? mix(cols[((Math.floor(ring) % 4) + 4) % 4], BLACK, 0.5) : null;
+    };
+  }],
+  comet: ['Comet', (G) => {
+    const head = C('#f4fbff'), tail = [C('#a8e8ff'), C('#5ab8ff'), C('#5a6ae0')], hx = G.GW * 0.72, hy = G.GH * 0.3, k = G.GH / 90;
+    return (x, y) => {
+      if (inDisc(x, y, hx, hy, 4.5 * k)) return head;
+      // The tail streams down and to the left.
+      const dx = hx - x, dy = y - hy, along = dx * 0.88 + dy * 0.47, across = -dx * 0.47 + dy * 0.88, len = G.GW * 0.75;
+      if (along <= 0 || along > len) return null;
+      const t = along / len, width = (4 + t * 16) * k, wob = Math.sin(along / (6 * k) - G.step * 0.4) * t * 3 * k;
+      if (Math.abs(across + wob) > width) return null;
+      if (BAYER[y & 3][x & 3] / 16 < t * 0.95 - 0.1) return null;
+      return Math.abs(across + wob) < width * 0.35 ? tail[t < 0.35 ? 0 : 1] : tail[t < 0.5 ? 1 : 2];
+    };
+  }],
+
+  orrery: ['Solar system', (G) => {
+    const k = G.GH / 90, cx = G.GW / 2, cy = G.GH / 2, sunA = C('#fff7a8'), sunB = C('#ffb347'), track = C('#4a4a8a');
+    // radius, size, speed, colour, shade
+    const P = [[16, 2, 0.09, '#c8a878'], [27, 3, 0.06, '#4a9af0'], [40, 2.5, 0.045, '#e8604a'], [58, 5.5, 0.028, '#e8a85a'], [78, 4, 0.02, '#7ad8d8'], [96, 3, 0.014, '#9a5aff']].map(([r, s, v, c], n) => ({ r: r * k, s: s * k, v, c: C(c), d: mix(C(c), BLACK, 0.4), n }));
+    return (x, y) => {
+      const dx = x - cx, dy = (y - cy) / 0.42;
+      for (const p of P) {
+        const a = G.step * p.v + p.n * 2.1, px = cx + Math.cos(a) * p.r, py = cy + Math.sin(a) * p.r * 0.42;
+        if (inDisc(x, y, px, py, p.s)) return x - px + (y - py) > p.s * 0.3 ? p.d : p.c;
+        if (p.n === 3 && Math.abs(y - py) < 0.7 * k && Math.abs(x - px) < p.s * 1.8) return C('#fff1c1');
+      }
+      if (inDisc(x, y, cx, cy, 8 * k)) return inDisc(x, y, cx, cy, 5.5 * k) ? sunA : sunB;
+      const r = Math.hypot(dx, dy);
+      for (const p of P) if (Math.abs(r - p.r) < 0.6 && (x + y) % 3 === 0) return track;
+      return null;
+    };
+  }],
+  ufos: ['Flying saucers', (G) => {
+    const k = G.GH / 90, hull = C('#b8c8d8'), hullD = C('#6a7a9a'), dome = C('#7dffb0'), lights = [C('#ffd23f'), C('#ff5a6a')], beam = C('#b8ffd8'), land = C('#141030'), land2 = C('#241a4a');
+    const U = [[0.5, 0.3, 1.5, 1], [0.16, 0.2, 0.8, 0], [0.84, 0.44, 0.9, 0]];
+    return (x, y) => {
+      const g2 = G.GH * 0.9 - ridge(x, 301, 12, true) * G.GH * 0.1, g1 = G.GH * 0.84 - ridge(x + 30, 302, 20, true) * G.GH * 0.14;
+      if (y >= g2) return land;
+      for (let n = 0; n < U.length; n++) {
+        const [fx, fy, s, hasBeam] = U[n], ux = fx * G.GW + Math.sin(G.step * 0.08 + n * 2) * 4 * k, uy = fy * G.GH + ((G.step + n * 6) % 16 < 8 ? 0 : k), dx = x - ux, dy = y - uy, w = 13 * k * s, h = 3 * k * s;
+        if ((dx / w) ** 2 + (dy / h) ** 2 <= 1) return Math.abs(dy) < 0.7 * k && Math.floor((dx + w + G.step) / (3 * k)) % 2 === 0 ? lights[n % 2] : dy > 0 ? hullD : hull;
+        if (dy < 0 && (dx / (5 * k * s)) ** 2 + ((dy + h * 0.6) / (5 * k * s)) ** 2 <= 1) return dx < -1.5 * k * s ? WHITE : dome;
+        if (hasBeam && dy > h && Math.abs(dx) < 4 * k + (dy - h) * 0.28 && (x + y + (G.step >> 1)) % 2 === 0 && y < g2) return beam;
+      }
+      return y >= g1 ? land2 : null;
+    };
+  }],
+  supernova: ['Supernova', (G) => {
+    const k = G.GH / 90, cx = G.GW / 2, cy = G.GH / 2, cols = [C('#ffffff'), C('#fff7a8'), C('#ffb347'), C('#ff5d8f'), C('#9a5aff')];
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / k, a = Math.atan2(dy, dx), pulse = (G.step % 24) / 24;
+      if (r < 6) return cols[0];
+      const ray = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 28), len = 18 + rnd(ray, 311) * 46 + Math.sin(G.step * 0.25 + ray) * 5;
+      if (r < len && Math.abs(((a + Math.PI) / (Math.PI * 2)) * 28 - ray - 0.5) < 0.5 - r / (len * 2.2)) return cols[Math.min(4, 1 + Math.floor((r / len) * 4))];
+      const shell = 14 + pulse * 80;
+      if (Math.abs(r - shell) < 1.6 && (x + y) % 2 === 0 && pulse < 0.85) return cols[Math.min(4, 1 + Math.floor(pulse * 4.5))];
+      return r < 11 ? cols[1] : null;
+    };
+  }],
+  station: ['Space station', (G) => {
+    const k = G.GH / 90, hull = C('#c8d0e0'), hullD = C('#7a86a8'), panel = C('#2a5ad8'), panelL = C('#6a9af0'), lit = C('#ffd86a'), red = C('#ff5a6a'), sea = C('#2a6ad8'), seaD = C('#1a3a8a'), land = C('#3fae56'), air = C('#8fd8ff');
+    const cx = G.GW * 0.5, cy = G.GH * 0.4, R = 26 * k, px = G.GW * 0.5, py = G.GH * 2.45, pr = G.GH * 1.62;
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) - G.step * 0.03;
+      if (r < 6 * k) return r < 2.5 * k ? ((G.step >> 2) % 2 ? red : lit) : dx + dy > 2 * k ? hullD : hull;
+      if (Math.abs(r - R) < 3 * k) return Math.floor(((a + 20) / (Math.PI * 2)) * 24) % 3 === 0 && Math.abs(r - R) < 1.2 * k ? lit : r > R + 0.8 * k ? hullD : hull;
+      if (r < R && Math.abs(Math.sin(a * 2)) < (1.3 * k) / Math.max(1, r)) return hullD;
+      for (const s of [-1, 1]) {
+        const ox = dx * s - R - 4 * k;
+        if (ox >= 0 && ox < 4 * k && Math.abs(dy) < 1 * k) return hullD;
+        if (ox >= 4 * k && ox < 30 * k && Math.abs(dy) < 8 * k) return Math.floor(ox / (4.3 * k)) !== Math.floor((ox - 1) / (4.3 * k)) || Math.abs(Math.abs(dy) - 0.3 * k) < 0.6 ? hullD : (Math.floor(ox / k) + Math.floor(dy / k)) % 5 === 0 ? panelL : panel;
+      }
+      const pd = Math.hypot(x - px, y - py);
+      if (pd > pr) return null;
+      if (pd > pr - 2.5 * k) return air;
+      const n = ridge(x + ridge(y, 321, 7, true) * 14, 322, 17, true) + ridge(y * 2 + x * 0.2, 323, 9, true);
+      return n > 1.15 ? land : pd < pr - 14 * k ? seaD : sea;
+    };
+  }],
+  moonbase: ['Moon base', (G) => {
+    const k = G.GH / 90, dust = C('#9a9aa8'), dustL = C('#c8c8d4'), dustD = C('#5a5a6c'), glass = C('#8fd8ff'), glassL = C('#d8f4ff'), frame = C('#e8ecf4'), frameD = C('#8a92aa'), lit = C('#ffd86a'), red = C('#ff5a6a'), sea = C('#2a6ad8'), land = C('#3fae56'), night = C('#0f1f4a');
+    const base = Math.round(G.GH * 0.8), D = [[0.3, 20], [0.52, 12], [0.7, 15]], ex = G.GW * 0.82, ey = G.GH * 0.2, er = G.GH * 0.1;
+    return (x, y) => {
+      if (y >= base) {
+        const gx = Math.floor(x / (18 * k)), gy = Math.floor((y - base) / (6 * k)), cx2 = (gx + 0.25 + rnd(gx, gy + 330) * 0.5) * 18 * k, cy2 = base + (gy + 0.55) * 6 * k;
+        if (((x - cx2) / (5 * k)) ** 2 + ((y - cy2) / (1.6 * k)) ** 2 <= 1) return y < cy2 ? dustD : dustL;
+        return y - base < 1.5 ? dustL : dust;
+      }
+      const up = base - y;
+      // Tunnels between the domes.
+      if (up < 5 * k && up > 1 * k && x > D[0][0] * G.GW && x < D[2][0] * G.GW) return up > 4 * k ? frame : frameD;
+      for (const [fx, r] of D) {
+        const dx = x - fx * G.GW, d = Math.hypot(dx, up), R = r * k;
+        if (d > R) continue;
+        if (d > R - 1.5 * k || Math.abs(dx) < 0.7 * k || Math.abs(up - R * 0.45) < 0.7 * k) return frame;
+        if (up < 3 * k) return Math.floor(x / (3 * k)) % 2 ? lit : frameD;
+        return dx + up * -1 < -R * 0.5 ? glassL : glass;
+      }
+      // An aerial with a blinking lamp.
+      const ax = G.GW * 0.12;
+      if (Math.abs(x - ax) < 0.7 * k && up < 26 * k) return frameD;
+      if (up >= 18 * k && up < 26 * k && Math.abs(x - ax) < (26 * k - up) * 0.9 && Math.floor(up / k) % 3 === 0) return frame;
+      if (inDisc(x, y, ax, base - 27 * k, 1.5 * k)) return (G.step >> 3) % 2 ? red : frameD;
+      if (!inDisc(x, y, ex, ey, er)) return null;
+      if (x - ex + (y - ey) * 0.4 > er * 0.4) return night;
+      return ridge(x + ridge(y, 331, 5, true) * 7, 332, 7, true) > 0.58 ? land : sea;
+    };
+  }],
+
+  // ---- Water ----
+  beach: ['Beach', (G) => {
+    const sea = C('#1f8ad8'), seaD = C('#1560b0'), seaL = C('#7fd8ff'), foam = WHITE, wet = C('#c89a5a'), sand = C('#f2d08a'), sandD = C('#d8b06a'), pole = C('#8a5a3a'), u1 = C('#ff5a6a'), u2 = C('#fff7e8'), k = G.GH / 90;
+    const hz = Math.round(G.GH * 0.52), ux = G.GW * 0.8, uy = G.GH * 0.66, ur = 15 * k;
+    return (x, y) => {
+      // The umbrella and its pole.
+      const dx = x - ux, dy = y - uy;
+      if (dy <= 0 && dx * dx + dy * dy * 2.2 <= ur * ur) return Math.floor((dx + ur) / (ur / 2.5)) % 2 ? u2 : u1;
+      if (Math.abs(dx) < 0.8 * k && dy > 0 && dy < 22 * k) return pole;
+      if (y < hz) return null;
+      // The waterline comes up the sand and slides back.
+      const reach = (s) => G.GH * (0.74 + 0.055 * Math.sin(s * 0.11)) + Math.sin(x / (9 * k) + s * 0.05) * 2 * k;
+      const edge = reach(G.step), high = G.GH * 0.8 + Math.sin(x / (9 * k)) * 2 * k;
+      if (y < edge - 1.6 * k) {
+        const d = y - hz;
+        if (d % 3 === 1 && (x + d * 4 + (G.step >> 1)) % 13 < 5) return seaL;
+        return d < (edge - hz) * 0.45 ? seaD : sea;
+      }
+      if (y < edge) return foam;
+      if (y < high) return wet;
+      return rnd(x, y) > 0.95 ? sandD : sand;
+    };
+  }],
+  lighthouse: ['Lighthouse', (G) => {
+    const sea = C('#123a7a'), seaL = C('#3a7ad8'), rock = C('#2a2440'), rockL = C('#4a4266'), red = C('#e84a5a'), white = C('#f4f0e8'), lamp = C('#fff7a8'), roof = C('#3a2a4a'), k = G.GH / 90;
+    const hz = Math.round(G.GH * 0.8), lx = G.GW * 0.2, top = G.GH * 0.26, beam = mix(G.top, C('#fff7a8'), 0.45);
+    return (x, y) => {
+      const cliff = G.GH * 0.62 + Math.max(0, x - G.GW * 0.26) * 0.9 + rnd(Math.floor(x / 3), 231) * 3 * k;
+      const dx = x - lx, ground = G.GH * 0.62;
+      if (y >= top && y < ground && Math.abs(dx) <= (2.6 + ((y - top) / (ground - top)) * 2.2) * k) {
+        if (y < top + 5 * k) return Math.abs(dx) < 1.8 * k ? lamp : roof;
+        return Math.floor((y - top) / (6 * k)) % 2 ? red : white;
+      }
+      if (y < top && y >= top - 4 * k && Math.abs(dx) <= (top - y > 0 ? 3.4 * k * (1 - (top - y) / (4 * k)) : 0)) return roof;
+      if (y >= cliff && x < G.GW * 0.5) return y - cliff < 2 ? rockL : rock;
+      if (y >= hz) return (x + (y - hz) * 3 + (G.step >> 2)) % 12 < 4 && (y - hz) % 2 === 0 ? seaL : sea;
+      // The beam swings from side to side.
+      const swing = Math.sin(G.step * 0.09), side = swing > 0 ? 1 : -1, bx = (x - lx) * side, by = y - (top + 2.5 * k);
+      if (bx > 2 * k && bx < Math.abs(swing) * G.GW && Math.abs(by) < bx * 0.11 && (x + y) % 2 === 0) return beam;
+      return null;
+    };
+  }],
+  island: ['Desert island', (G) => {
+    const sea = C('#1f8ad8'), seaD = C('#1560b0'), seaL = C('#7fd8ff'), sand = C('#f2d08a'), sandD = C('#d8b06a'), trunk = C('#8a5a3a'), leaf = C('#2f9a52'), leafD = C('#1f6f3f'), k = G.GH / 90;
+    const hz = Math.round(G.GH * 0.72), cx = G.GW * 0.5;
+    return (x, y) => {
+      const p = palm(x, y, cx - 4 * k, hz - 4 * k, 40 * k, 0.45, k) || palm(x, y, cx + 12 * k, hz - 3 * k, 28 * k, -0.5, k);
+      if (p) return p === 2 ? trunk : (x + y) % 3 === 0 ? leafD : leaf;
+      const q = ((x - cx) / (30 * k)) ** 2 + ((y - hz - 1) / (7 * k)) ** 2;
+      if (y <= hz + 1 && q <= 1) return q > 0.7 || rnd(x, y) > 0.92 ? sandD : sand;
+      if (y < hz) return null;
+      const d = y - hz;
+      if (d < 2 && Math.abs(x - cx) < 34 * k && (x + (G.step >> 2)) % 4 < 2) return WHITE;
+      if (d % 3 === 1 && (x + d * 4 + (G.step >> 1)) % 13 < 5) return seaL;
+      return d > 6 * k ? seaD : sea;
+    };
+  }],
+  waterfall: ['Waterfall', (G) => {
+    const rock = C('#4a4266'), rockD = C('#2a2440'), moss = C('#3fae56'), mossD = C('#2a7a4a'), w1 = C('#f4fbff'), w2 = C('#8fd8ff'), w3 = C('#3a9ae0'), pool = C('#1f6ab8'), k = G.GH / 90;
+    const lip = G.GH * 0.26, poolY = Math.round(G.GH * 0.84);
+    return (x, y) => {
+      const left = G.GW * 0.36 + rnd(Math.floor(y / 4), 241) * 5 * k - (y > poolY ? (y - poolY) * 1.5 : 0), right = G.GW * 0.64 - rnd(Math.floor(y / 4), 242) * 5 * k + (y > poolY ? (y - poolY) * 1.5 : 0);
+      const side = x < left ? -1 : x > right ? 1 : 0;
+      if (side) {
+        const top = lip - 8 * k + ridge(x, 243, 12, true) * 6 * k - Math.abs(x - G.GW / 2) * 0.12;
+        if (y < top) return null;
+        if (y - top < 3 * k) return y - top < 1.5 || rnd(x, y) > 0.7 ? moss : mossD;
+        return rnd(Math.floor(x / (6 * k) + Math.floor(y / (4 * k)) * 0.5), Math.floor(y / (4 * k)) + 245) > 0.62 || rnd(x, y) > 0.93 ? rockD : rock;
+      }
+      if (y < lip) return null;
+      if (y >= poolY) { const d = Math.hypot((x - G.GW / 2) / 2.2, y - poolY); return (Math.floor(d - G.step * 0.25) % 5 + 5) % 5 < 2 ? w2 : pool; }
+      if (y > poolY - 5 * k && rnd(x + G.step, y) > 0.55) return w1;
+      const v = ((y - G.step * 1.5 + rnd(x, 244) * 30) % 9 + 9) % 9;
+      return v < 2 ? w1 : v < 5 ? w2 : w3;
+    };
+  }],
+
+  // ---- Castles and old stones ----
+  keep: ['Hilltop castle', (G) => {
+    const k = G.GH / 90, hill = C('#1c3a2a'), hillL = C('#2f6a44'), path = C('#c8a86a'), cx = Math.round(G.GW * 0.66);
+    const top = (x) => G.GH * 0.97 - G.GH * 0.5 * Math.exp(-(((x - cx) / (G.GW * 0.2)) ** 2)) - ridge(x, 251, 30, true) * 3 * k;
+    const cols = { wall: C('#8a86a8'), dark: C('#4a4666'), lit: C('#ffd86a'), flag: C('#ff4d6d'), roof: C('#c84a5a') };
+    const T = [[0, 5, 30, 8], [-11, 4, 20, 6], [11, 4, 22, 6]];
+    return (x, y) => {
+      const g = top(x);
+      if (y >= g) { const d = y - g; return Math.abs(x - cx - Math.sin(d / (6 * k)) * 9 * k - d * 0.5) < 1.6 * k ? path : d < 2 ? hillL : hill; }
+      return fort(x, y, cx, Math.round(top(cx) + 4 * k), k * 1.25, T, cols, 12, 9);
+    };
+  }],
+  fortress: ['Fortress wall', (G) => {
+    const k = G.GH / 90, wall = C('#6a6488'), wallD = C('#3a3658'), brick = C('#565070'), gate = C('#1a1630'), bars = C('#8a86a8'), fire = [C('#ffd23f'), C('#ff8a2a')], ground = C('#1c1830');
+    const base = Math.round(G.GH * 0.92), wh = 26 * k, cx = G.GW / 2, span = 44 * k;
+    return (x, y) => {
+      if (y >= base) return ground;
+      const up = base - y, t = Math.round((x - cx) / span), tx = cx + t * span, dx = x - tx, tw = 7 * k, th = (t === 0 ? 44 : 38) * k;
+      if (Math.abs(dx) <= tw && t !== 0 || (t === 0 && Math.abs(dx) <= tw * 1.6)) {
+        const w = t === 0 ? tw * 1.6 : tw;
+        if (up < th) {
+          if (t === 0 && Math.abs(dx) < 6 * k && up < 18 * k && (up < 12 * k || inDisc(x, y, tx, base - 12 * k, 6 * k))) return Math.floor(x / k) % 3 === 0 || Math.floor(up / (4 * k)) !== Math.floor((up - 1) / (4 * k)) ? bars : gate;
+          if (t !== 0 && Math.abs(dx) < 1.2 * k && up > th * 0.62 && up < th * 0.62 + 4 * k) return C('#ffd86a');
+          return dx > w * 0.35 ? wallD : wall;
+        }
+        return up < th + 3 * k && Math.floor((dx + w) / (2 * k)) % 2 === 0 ? wall : null;
+      }
+      if (up < wh) {
+        if (Math.abs(Math.abs(dx) - span / 2) < 1.2 * k && up > wh * 0.55 && up < wh * 0.55 + 4 * k) return fire[(G.step + t) % 2];
+        return (Math.floor(up / (4 * k)) + Math.floor((x + (Math.floor(up / (4 * k)) % 2) * 4 * k) / (8 * k))) % 4 === 0 ? brick : wall;
+      }
+      return up < wh + 3 * k && Math.floor(x / (2 * k)) % 2 === 0 ? wall : null;
+    };
+  }],
+  spires: ['Fairy-tale castle', (G) => {
+    const k = G.GH / 90, hill = C('#2f6a44'), hillD = C('#1c4a34'), cx = Math.round(G.GW / 2);
+    const cols = { wall: C('#f4e8f4'), dark: C('#c8b0d8'), lit: C('#ffd86a'), flag: C('#ff8fc7'), roof: C('#4a7ae0') };
+    const T = [[0, 5, 50, 16], [-12, 4, 36, 12], [12, 4, 40, 13], [-24, 3.2, 24, 10], [24, 3.2, 28, 10], [-34, 2.6, 14, 8], [34, 2.6, 16, 8]];
+    return (x, y) => {
+      const g = G.GH * 0.9 - ridge(x, 261, 44, true) * 5 * k - Math.max(0, 1 - Math.abs(x - cx) / (G.GW * 0.32)) * 6 * k;
+      if (y >= g) return y - g < 2 ? hill : hillD;
+      return fort(x, y, cx, Math.round(G.GH * 0.86), k, T, cols, 36, 12);
+    };
+  }],
+  ruins: ['Ruins', (G) => {
+    const k = G.GH / 90, stone = C('#c8c0a8'), stoneD = C('#8a8470'), stoneL = C('#e8e0c8'), ground = C('#3a4a2a'), grass = C('#5a7a3a'), vine = C('#3fae56');
+    const base = Math.round(G.GH * 0.88), gap = 20 * k;
+    return (x, y) => {
+      if (y >= base) return y - base < 1.5 || rnd(x, y) > 0.9 ? grass : ground;
+      const up = base - y, n = Math.floor(x / gap), cx = (n + 0.5) * gap, dx = x - cx, h = (14 + rnd(n, 271) * 40) * k, whole = rnd(n, 272) > 0.45;
+      // Rubble at the foot of each column.
+      if (up < 3 * k && rnd(Math.floor(x / (3 * k)), 273) > 0.55) return stoneD;
+      if (Math.abs(dx) <= 3 * k && up < h - (whole ? 0 : rnd(Math.floor(x / k), n + 274) * 4 * k)) {
+        if (rnd(n, 275) > 0.6 && Math.abs(dx + Math.sin(up / (5 * k)) * 2 * k) < 0.8 * k && up < h * 0.7) return vine;
+        return Math.floor((dx + 3 * k) / (1.5 * k)) % 2 ? stone : dx > 0 ? stoneD : stoneL;
+      }
+      if (up < 2.5 * k && Math.abs(dx) <= 4.5 * k) return stoneL;
+      if (whole && up >= h && up < h + 3 * k && Math.abs(dx) <= 4.5 * k) return stoneL;
+      // A lintel joins two whole columns that stand side by side at much the same height.
+      const m = dx > 0 ? n + 1 : n - 1, hm = (14 + rnd(m, 271) * 40) * k;
+      if (whole && rnd(m, 272) > 0.45 && Math.abs(h - hm) < 14 * k) { const top = Math.max(h, hm) + 3 * k; if (up >= top && up < top + 4 * k) return up > top + 2.5 * k ? stoneL : stone; }
+      return null;
+    };
+  }],
+  ziggurat: ['Jungle temple', (G) => {
+    const k = G.GH / 90, s1 = C('#b8a070'), s2 = C('#8a7450'), s3 = C('#5e4e38'), stair = C('#d8c090'), door = C('#1a1420'), leaf = C('#1f6f3f'), leafL = C('#2f9a52'), leafD = C('#0f3a22'), glow = C('#ffd86a');
+    const base = Math.round(G.GH * 0.9), cx = G.GW / 2, lh = 8 * k;
+    return (x, y) => {
+      // Jungle in front, at both sides.
+      const bush = (gapK, seed, r, col, lift) => { const gp = gapK * k, i = Math.round(x / gp); for (const j of [i - 1, i, i + 1]) { const bx = j * gp + (rnd(j, seed) - 0.5) * gp * 0.6; if (Math.abs(bx - cx) > G.GW * 0.2 + lift * k && inDisc(x, y, bx, base - lift * k - rnd(j, seed + 1) * 6 * k, (r + rnd(j, seed + 2) * 4) * k)) return col; } return null; };
+      const near = bush(13, 281, 7, leaf, 0);
+      if (near) return rnd(x, y) > 0.85 ? leafL : near;
+      if (y >= base) return leafD;
+      const up = base - y, level = Math.floor(up / lh), dx = x - cx;
+      if (level < 6) {
+        const half = (46 - level * 7) * k;
+        if (Math.abs(dx) <= half) {
+          if (level === 5) return Math.abs(dx) < 3 * k && up - level * lh < 6 * k ? ((G.step >> 3) % 2 ? glow : door) : s1;
+          if (Math.abs(dx) < 5 * k) return Math.floor(up / (2 * k)) % 2 ? stair : s1;
+          return up - level * lh > lh - 1.5 * k ? stair : dx > half * 0.3 ? s3 : dx < -half * 0.3 ? s1 : s2;
+        }
+      }
+      return bush(17, 291, 9, leafD, 8);
+    };
+  }],
 };
 export const SCENERY_LIST = [{ id: 'none', name: 'None' }, ...Object.entries(SCENERY).map(([id, [name, make]]) => ({ id, name, make }))];
 export const SCENERIES = Object.fromEntries(SCENERY_LIST.map((s) => [s.id, s]));
@@ -346,6 +911,25 @@ export const SCENERIES = Object.fromEntries(SCENERY_LIST.map((s) => [s.id, s]));
 const cell = (f, v) => Math.floor(v / f.u) * f.u;
 const wrap = (v, n) => ((v % n) + n) % n;
 const FX = {
+  flyby: ['Stars flying by', false, (f) => {
+    // Three depths of stars streaming to the left; nearer ones are faster and leave a streak.
+    for (let k = 0; k < 90; k++) {
+      const depth = k % 3, speed = (depth + 1) * 1.4, span = f.W + 40 * f.u;
+      const x = span - ((rnd(k, 601) * span + f.step * speed * f.u) % span) - 20 * f.u, y = cell(f, rnd(k, 602) * f.H);
+      f.rect(cell(f, x), y, f.u * (1 + depth * 2), f.u, depth === 2 ? WHITE : depth === 1 ? f.tints[2] : f.tints[1]);
+    }
+  }],
+  meteors: ['Meteor shower', false, (f) => {
+    for (let k = 0; k < 9; k++) {
+      const t = (f.step + Math.floor(rnd(k, 611) * 40)) % 40;
+      if (t > 14) continue;
+      const round = Math.floor((f.step + Math.floor(rnd(k, 611) * 40)) / 40), x0 = rnd(k, 612 + round) * f.W * 1.2, y0 = rnd(k, 613 + round) * f.H * 0.4;
+      for (let n = 0; n < 7; n++) {
+        const x = cell(f, x0 - (t - n * 0.6) * 5 * f.u), y = cell(f, y0 + (t - n * 0.6) * 3 * f.u);
+        f.rect(x, y, f.u * (n < 2 ? 2 : 1), f.u * (n < 2 ? 2 : 1), n === 0 ? WHITE : n < 3 ? f.tints[2] : f.tints[0]);
+      }
+    }
+  }],
   twinkle: ['Twinkling stars', false, (f) => {
     for (let k = 0; k < 70; k++) {
       const ph = (f.step + Math.floor(rnd(k, 3) * 16)) % 16;
