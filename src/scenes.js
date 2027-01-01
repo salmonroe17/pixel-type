@@ -739,6 +739,258 @@ const SCENERY = {
       return ridge(x + ridge(y, 331, 5, true) * 7, 332, 7, true) > 0.58 ? land : sea;
     };
   }],
+  launch: ['Rocket launch', (G) => {
+    const k = G.GH / 56, base = Math.round(G.GH * 0.88), cx = G.GW * 0.5, body = C('#f4f0e8'), bodyD = C('#b8b0c8'), red = C('#e84a5a'), win = C('#4a9af0'), fl = [C('#fff7a8'), C('#ffd23f'), C('#ff8a2a')], smoke = C('#e0d8e8'), smokeD = C('#9a90b0'), steel = C('#6a6488'), ground = C('#1c1830');
+    return (x, y) => {
+      const t = G.step % 150, lift = t < 24 ? 0 : (t - 24) ** 1.5 * 0.16 * k, yb = base - 2 * k - lift, dx = x - cx, up = yb - y;
+      if (up >= 0 && up < 24 * k && Math.abs(dx) <= 4 * k) return inDisc(x, y, cx, yb - 17 * k, 1.8 * k) ? win : up > 9 * k && up < 11 * k ? red : dx > 1.5 * k ? bodyD : body;
+      if (up >= 24 * k && up < 32 * k && Math.abs(dx) <= 4 * k * (1 - (up - 24 * k) / (8 * k))) return red;
+      if (up >= 0 && up < 8 * k && Math.abs(dx) > 4 * k && Math.abs(dx) <= 4 * k + (8 * k - up) * 0.6) return red;
+      if (t >= 18 && up < 0) {
+        const len = (t < 24 ? 7 : 24 + (t % 3) * 3) * k, w = 3.6 * k * (1 + up / len);
+        if (-up < len && Math.abs(dx) <= Math.max(0.6, w) && y < base + 2 * k) return fl[Math.min(2, Math.floor((-up / len) * 3))];
+      }
+      if (y >= base) return ground;
+      if (t >= 18 && t < 120) for (let n = 0; n < 8; n++) {
+        const grow = Math.min(t - 18, 50), px = cx + (n % 2 ? 1 : -1) * ((n >> 1) + 0.6) * grow * 0.2 * k, r = (2 + (3 - (n >> 1)) * 1.1 + grow * 0.07) * k;
+        if (inDisc(x, y, px, base - r * 0.5, r) && (t < 95 || (x + y) % 2)) return y < base - r * 0.6 ? smoke : smokeD;
+      }
+      const gx = cx - 14 * k, gu = base - y;
+      if (gu > 0 && gu < 30 * k && Math.abs(x - gx) <= 2.5 * k) return Math.abs(x - gx) >= 1.8 * k || Math.floor(gu / (3 * k)) !== Math.floor((gu - 1) / (3 * k)) ? steel : null;
+      if (lift < 2 && gu > 18 * k && gu < 19.5 * k && x > gx && x < cx - 4 * k) return steel;
+      return null;
+    };
+  }],
+  spacewalk: ['Spacewalk', (G) => {
+    const k = G.GH / 90, s = Math.max(1, Math.round(k * 1.5)), dark = C('#2a2a4a'), suit = C('#f4f4fa'), suitD = C('#b8bcd0'), visor = C('#ffb347'), visorL = C('#fff7a8'), red = C('#e84a5a'), hull = C('#aab2c8'), hullD = C('#6a7290'), lit = C('#ffd86a'), rope = C('#e8e8f0'), sea = C('#2a6ad8'), land = C('#3fae56'), air = C('#8fd8ff');
+    const MAN = ['....######....', '...#wwwwww#...', '..#wvvvvvvw#..', '..#wvVvvvvw#..', '..#wvvvvvvw#..', '...#wwwwww#...', '.###wwwwww###.', '#ww#wwrrww#ww#', '#ww#wwwwww#ww#', '#w##wwwwww##w#', '.#.#wwwwww#.#.', '...#ww##ww#...', '...#ww#.#ww#..', '..#ww#...#ww#.', '..###.....###.'];
+    const px = G.GW * 2.1 * 0 + G.GW * 0.5, py = G.GH * 2.5, pr = G.GH * 1.68;
+    return (x, y) => {
+      const ax = Math.round(G.GW * 0.36 + Math.sin(G.step * 0.05) * 5 * k), ay = Math.round(G.GH * 0.3 + Math.cos(G.step * 0.04) * 4 * k);
+      const lx = Math.floor((x - ax) / s), ly = Math.floor((y - ay) / s);
+      if (ly >= 0 && ly < MAN.length && lx >= 0 && lx < 14) { const c = MAN[ly][lx]; if (c !== '.') return c === '#' ? dark : c === 'w' ? (lx > 8 ? suitD : suit) : c === 'v' ? visor : c === 'V' ? visorL : red; }
+      const hx = G.GW * 0.82;
+      if (x >= hx) {
+        const hu = x - hx;
+        if (hu < 2 * k) return hullD;
+        if (inDisc(x, y, hx + 14 * k, G.GH * 0.42, 6 * k)) return inDisc(x, y, hx + 14 * k, G.GH * 0.42, 4.5 * k) ? dark : hullD;
+        return Math.floor(y / (12 * k)) !== Math.floor((y - 1) / (12 * k)) || Math.floor(hu / (14 * k)) !== Math.floor((hu - 1) / (14 * k)) ? hullD : (Math.floor(y / (6 * k)) % 4 === 1 && Math.floor(hu / (3 * k)) % 4 === 1 ? lit : hull);
+      }
+      // The tether sags between the suit and the hatch.
+      const x0 = ax + 14 * s, y0 = ay + 8 * s, y1 = G.GH * 0.42;
+      if (x > x0 && x < hx) { const t = (x - x0) / (hx - x0), ty = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * (14 + Math.sin(G.step * 0.05) * 4) * k; if (Math.abs(y - ty) < 0.8 * k) return rope; }
+      const pd = Math.hypot(x - px, y - py);
+      if (pd > pr) return null;
+      if (pd > pr - 2.5 * k) return air;
+      return ridge(x + ridge(y, 341, 7, true) * 14, 342, 19, true) + ridge(y * 2 + x * 0.2, 343, 9, true) > 1.15 ? land : sea;
+    };
+  }],
+  eclipse: ['Eclipse', (G) => {
+    const k = G.GH / 90, cx = G.GW / 2, cy = G.GH * 0.46, r0 = G.GH * 0.2, moon = C('#05030a'), c0 = C('#ffffff'), c1 = C('#fff1c1'), c2 = C('#ffb88a'), c3 = C('#c86aa8');
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      if (r <= r0) return moon;
+      if (r <= r0 + 1.6 * k) return c0;
+      // The diamond: one bright bead on the rim.
+      if (inDisc(x, y, cx + r0 * 0.72, cy - r0 * 0.72, 3 * k) || (Math.abs(x - (cx + r0 * 0.72)) < 0.7 * k && Math.abs(y - (cy - r0 * 0.72)) < 8 * k) || (Math.abs(y - (cy - r0 * 0.72)) < 0.7 * k && Math.abs(x - (cx + r0 * 0.72)) < 8 * k)) return c0;
+      const seg = ((a + Math.PI) / (Math.PI * 2)) * 40, len = r0 * (0.35 + ridge(seg + G.step * 0.02, 351, 1, true) * 1.5 + ridge(seg, 352, 5, true) * 0.6), t = (r - r0) / len;
+      if (t >= 1) return null;
+      if (BAYER[y & 3][x & 3] / 16 < t * 1.1 - 0.15) return null;
+      return t < 0.25 ? c1 : t < 0.6 ? c2 : c3;
+    };
+  }],
+  constellations: ['Constellations', (G) => {
+    const k = G.GH / 90, star = C('#fff7c8'), line = C('#6a8ad8'), big = C('#ffffff');
+    const SH = [[[0.06, 0.3], [0.13, 0.22], [0.2, 0.26], [0.27, 0.36], [0.27, 0.52], [0.37, 0.56], [0.39, 0.4], [0.27, 0.36]], [[0.56, 0.16], [0.62, 0.32], [0.69, 0.18], [0.76, 0.34], [0.84, 0.2]], [[0.7, 0.62], [0.8, 0.5], [0.93, 0.6], [0.85, 0.78], [0.7, 0.62], [0.58, 0.82]], [[0.1, 0.84], [0.2, 0.72], [0.32, 0.8], [0.44, 0.7]]]
+      .map((s) => s.map(([a, b]) => [Math.round(a * G.GW), Math.round(b * G.GH)]));
+    return (x, y) => {
+      let onLine = false;
+      for (let n = 0; n < SH.length; n++) for (let i = 0; i < SH[n].length; i++) {
+        const [px, py] = SH[n][i], d = Math.abs(x - px) + Math.abs(y - py), tw = (G.step + n * 5 + i * 3) % 20 < 14;
+        if (d === 0 || (d <= 1.2 * k && (x === px || y === py)) || (tw && d <= 2.4 * k && (x === px || y === py))) return i % 3 === 0 ? big : star;
+        if (i + 1 < SH[n].length && !onLine) {
+          const [qx, qy] = SH[n][i + 1], vx = qx - px, vy = qy - py, L = vx * vx + vy * vy, t = ((x - px) * vx + (y - py) * vy) / L;
+          if (t > 0.08 && t < 0.92 && Math.abs((x - px) * vy - (y - py) * vx) / Math.sqrt(L) < 0.6 && Math.floor(t * Math.sqrt(L) / (2 * k)) % 2 === 0) onLine = true;
+        }
+      }
+      return onLine ? line : null;
+    };
+  }],
+  pulsar: ['Pulsar', (G) => {
+    const k = G.GH / 90, cx = G.GW / 2, cy = G.GH / 2, core = C('#ffffff'), b1 = C('#d8f4ff'), b2 = C('#6ad8ff'), b3 = C('#5a6ae0'), ringA = C('#ff8ad8'), ringB = C('#9a5aff');
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
+      if (r < 3.5 * k) return core;
+      const beam = G.step * 0.1, d = Math.abs(Math.sin(Math.atan2(dy, dx) - beam)), t = r / (G.GW * 0.6);
+      if (d < 0.05 + t * 0.09 && BAYER[y & 3][x & 3] / 16 > t * 1.1 - 0.25) return d < 0.02 + t * 0.02 ? b1 : t < 0.4 ? b2 : b3;
+      if (r < 6 * k) return b1;
+      const q = Math.hypot(dx, dy * 3.2) / k;
+      for (let n = 0; n < 4; n++) { const rr = 14 + n * 11 + ((G.step * 0.5) % 11); if (Math.abs(q - rr) < 1 && (x + y) % 2 === 0) return n % 2 ? ringB : ringA; }
+      return null;
+    };
+  }],
+  binary: ['Binary star', (G) => {
+    const k = G.GH / 90, ax = G.GW * 0.28, ay = G.GH * 0.52, ar = G.GH * 0.3, bx = G.GW * 0.74, by = G.GH * 0.46, br = G.GH * 0.055;
+    const g1 = C('#ffd23f'), g2 = C('#ff8a2a'), g3 = C('#e0404a'), g4 = C('#8a1f3a'), w1 = C('#ffffff'), w2 = C('#a8d8ff'), d1 = C('#d8f4ff'), d2 = C('#6a9af0'), d3 = C('#5a4ae0');
+    return (x, y) => {
+      if (inDisc(x, y, bx, by, br)) return y < by ? w1 : w2;
+      const ex = x - bx, ey = (y - by) * 3, er = Math.hypot(ex, ey) / k;
+      if (er > br / k + 2 && er < 24 && (y > by || !inDisc(x, y, bx, by, br * 1.2))) return Math.sin(Math.atan2(ey, ex) * 2 + er * 0.5 - G.step * 0.35) > -0.2 ? (er < 12 ? d1 : er < 18 ? d2 : d3) : er < 12 ? d2 : d3;
+      const dx = x - ax, dy = y - ay, r = Math.hypot(dx, dy);
+      if (r <= ar) {
+        const n = ridge(x * 0.5 + ridge(y, 361, 6, true) * 10 + G.step * 0.1, 362, 6, true), t = r / ar + (n - 0.5) * 0.35;
+        return t < 0.45 ? g1 : t < 0.8 ? g2 : t < 0.97 ? g3 : g4;
+      }
+      // Gas pulled across from the big star to the small one.
+      const t = (x - ax) / (bx - ax);
+      if (t > 0.3 && t < 0.97) { const sy = ay + (by - ay) * t - Math.sin(t * Math.PI) * 10 * k, w = (7 * (1 - t) + 1.2) * k; if (Math.abs(y - sy) < w) return (Math.floor(x - G.step * 1.2) % 6 + 6) % 6 < 4 ? (t < 0.6 ? g2 : g1) : t < 0.6 ? g3 : g2; }
+      return null;
+    };
+  }],
+  gasgiant: ['Gas giant', (G) => {
+    const k = G.GH / 90, cx = G.GW * 0.5, cy = G.GH * 2.1, R = G.GH * 1.72, bands = ['#f6e0b0', '#e8b878', '#d8905a', '#f2c890', '#c8704a', '#e8a868', '#f6d8a0', '#b86040'].map(C), eye = C('#c8402a'), eyeL = C('#f08a5a'), moon = C('#c8d0e0'), moonD = C('#7a86a8'), shadow = C('#3a2420');
+    return (x, y) => {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > R) return inDisc(x, y, G.GW * 0.8, G.GH * 0.16, 6 * k) ? (x - G.GW * 0.8 + (y - G.GH * 0.16) > 2 * k ? moonD : moon) : null;
+      if (inDisc(x, y, G.GW * 0.68, G.GH * 0.62, 3 * k)) return shadow;
+      const ex = (x - G.GW * 0.3) / (22 * k), ey = (y - G.GH * 0.72) / (9 * k), e = ex * ex + ey * ey;
+      if (e <= 1) return Math.sin(Math.atan2(ey, ex) * 2 + e * 7 - G.step * 0.12) > 0 ? eye : eyeL;
+      const depth = R - d, wob = Math.sin((x + G.step * (Math.floor(depth / (9 * k)) % 2 ? 0.25 : -0.18)) / (11 * k) + depth * 0.05) * 2.5 * k * (e < 2.2 ? 2 : 1);
+      if (depth < 1.5 * k) return bands[0];
+      return bands[Math.abs(Math.floor((depth + wob) / (9 * k))) % 8];
+    };
+  }],
+  mars: ['Red planet', (G) => {
+    const k = G.GH / 90, s = Math.max(1, Math.round(k * 1.5)), d1 = C('#d8603a'), d2 = C('#a83a2a'), d3 = C('#6a1f1f'), far = C('#e89060'), rock = C('#4a1414'), sun = C('#fff1d8'), m1 = C('#c8b0a0'), body = C('#e8ecf4'), bodyD = C('#8a92aa'), wheel = C('#2a2a3a'), gold = C('#ffd23f'), red = C('#ff5a6a');
+    const ROVER = ['........m.......', '.......mm....a..', '.......m.....a..', '..pppppppp...a..', '..pppppppp...a..', '.bbbbbbbbbbbbbb.', '.bgbbbbbbbbbbbb.', '.bbbbbbbbbbbbbb.', '..l...l....l....', '.www.www..www...', '.www.www..www...'];
+    return (x, y) => {
+      const c = G.GH * 0.92 - ridge(x + 9, 373, 30, true) * G.GH * 0.1, b = G.GH * 0.8 - ridge(x, 372, 44, true) * G.GH * 0.12, a = G.GH * 0.7 - (ridge(x, 371, 24) * 0.8 + ridge(x, 374, 6) * 0.2) * G.GH * 0.22;
+      if (y >= c) return y - c < 1 ? d1 : rnd(x, y) > 0.95 ? d2 : d3;
+      const rx = Math.round(G.GW * 0.62), ry = Math.round(G.GH * 0.8 - ridge(rx, 372, 44, true) * G.GH * 0.12) - 11 * s + 2, lx = Math.floor((x - rx) / s), ly = Math.floor((y - ry) / s);
+      if (ly >= 0 && ly < ROVER.length && lx >= 0 && lx < 16) { const ch = ROVER[ly][lx]; if (ch !== '.') return ch === 'w' ? wheel : ch === 'p' ? (lx % 2 ? C('#2a5ad8') : C('#6a9af0')) : ch === 'g' ? gold : ch === 'a' ? (ly === 1 && (G.step >> 3) % 2 ? red : bodyD) : ch === 'b' ? body : bodyD; }
+      const kx = Math.floor(x / (23 * k)), qx = kx * 23 * k + rnd(kx, 375) * 15 * k, qr = (1.5 + rnd(kx, 376) * 3) * k, qy = G.GH * 0.8 - ridge(qx, 372, 44, true) * G.GH * 0.12;
+      if (rnd(kx, 377) > 0.4 && ((x - qx) / qr) ** 2 + ((y - qy) / (qr * 0.7)) ** 2 <= 1) return y < qy - qr * 0.2 ? d2 : rock;
+      if (y >= b) return y - b < 1 ? far : rnd(x, y) > 0.94 ? d1 : d2;
+      if (y >= a) return far;
+      if (inDisc(x, y, G.GW * 0.24, G.GH * 0.26, 5 * k)) return sun;
+      return inDisc(x, y, G.GW * 0.7, G.GH * 0.14, 2.2 * k) || inDisc(x, y, G.GW * 0.82, G.GH * 0.24, 1.4 * k) ? m1 : null;
+    };
+  }],
+  mothership: ['Mothership', (G) => {
+    const k = G.GH / 90, hull = C('#3a4260'), hullL = C('#5a6488'), hullD = C('#1c2036'), lit = C('#ffd86a'), cyan = C('#6ad8ff'), glow = [C('#d8f4ff'), C('#6ad8ff'), C('#3a6ae0')], A = C('#6ad8ff'), flame = C('#ffd23f');
+    const x0 = G.GW * 0.06, x1 = G.GW * 0.97, mid = G.GH * 0.3;
+    return (x, y) => {
+      const t = (x - x0) / (x1 - x0);
+      if (t >= 0 && t <= 1) {
+        const top = mid - (t < 0.25 ? 6 + t * 40 : 16 + Math.max(0, 0.45 - Math.abs(t - 0.45)) * 30 - Math.max(0, t - 0.6) * 38) * k, bot = mid + (t < 0.15 ? 5 + t * 50 : 12.5 - Math.max(0, t - 0.5) * 22) * k;
+        if (y >= top && y <= bot) {
+          if (y - top < 1.2 * k) return hullL;
+          if (bot - y < 1.5 * k) return hullD;
+          const row = Math.floor((y - top) / (3 * k)), col = Math.floor(x / (2 * k));
+          if (row % 2 === 1 && col % 2 === 0 && (y - top) % (3 * k) < 1.5 * k && rnd(col, row + 380) > 0.45) return rnd(col + (G.step >> 4), row) > 0.08 ? (rnd(col, row + 381) > 0.8 ? cyan : lit) : hull;
+          return Math.floor(x / (26 * k)) !== Math.floor((x - 1) / (26 * k)) ? hullD : y > mid + 4 * k ? hullD : hull;
+        }
+      }
+      // Engines at the back, and fighters leaving the bay.
+      if (x < x0 && Math.abs(y - mid) < (6 - (x0 - x) * 0.25 / k) * k && (x + G.step) % 2 === 0) return glow[Math.min(2, Math.floor((x0 - x) / (6 * k)))];
+      for (let n = 0; n < 5; n++) {
+        const fx = ((G.GW * 0.5 + n * 53 * k + G.step * (1.2 + n * 0.3) * k) % (G.GW * 1.1)), fy = G.GH * (0.56 + n * 0.08) + Math.sin(n * 2.3) * 6 * k, dx = x - fx, dy = y - fy;
+        if (dx <= 0 && dx > -7 * k && Math.abs(dy) <= (7 * k + dx) * 0.35) return A;
+        if (dx <= -7 * k && dx > -10 * k && Math.abs(dy) < 0.7 * k) return flame;
+      }
+      return null;
+    };
+  }],
+  limb: ['Sunrise from orbit', (G) => {
+    const k = G.GH / 90, cx = G.GW * 0.5, cy = G.GH * 2.58, R = G.GH * 2.0, night = C('#070a1c'), city = C('#ffd86a'), air = [C('#ffffff'), C('#a8e8ff'), C('#4a9af0'), C('#2a4ad8'), C('#1a1f7a')], sun = C('#ffffff'), ray = C('#fff1c1');
+    return (x, y) => {
+      const d = Math.hypot(x - cx, y - cy), sx = cx, sy = cy - R - 1 * k;
+      if (d <= R) {
+        const gx = Math.floor(x / (2 * k)), gy = Math.floor(y / (2 * k));
+        return ridge(gx, 392, 9, true) * ridge(gy * 2 + gx * 0.3, 391, 7, true) > 0.4 && rnd(gx, gy + 393) > 0.84 ? city : night;
+      }
+      const sd = Math.hypot(x - sx, y - sy);
+      if (sd < 7 * k) return sun;
+      const flare = Math.max(0, 1 - Math.abs(x - sx) / (G.GW * 0.5)), h = (d - R) / k - flare * flare * 7;
+      if (h < 13) { const i = Math.max(0, Math.floor(h / 2.6)); if (i < 4 || BAYER[y & 3][x & 3] > 7) return air[Math.min(4, i)]; }
+      const len = (40 + Math.sin(G.step * 0.2) * 4) * k;
+      if ((Math.abs(y - sy) < 0.7 * k && Math.abs(x - sx) < len * 1.6) || (Math.abs(x - sx) < 0.7 * k && sy - y < len && y < sy) || (Math.abs(Math.abs(x - sx) - (sy - y)) < 0.8 * k && sy - y < len * 0.5 && y < sy)) return ray;
+      return sd < 12 * k && (x + y) % 2 === 0 ? ray : null;
+    };
+  }],
+  shattered: ['Shattered planet', (G) => {
+    const k = G.GH / 90, cx = G.GW / 2, cy = G.GH / 2, R = G.GH * 0.27, crust = C('#6a8a9a'), crustL = C('#9ab8c0'), crustD = C('#3a4a66'), mag = [C('#fff7a8'), C('#ffb347'), C('#ff5a1a'), C('#a82a1a')], rock = C('#5a6a80');
+    const P = [[-2.3, 0.9], [-0.55, 1.5], [0.6, 2.2], [2.1, 2.0], [3.4, 1.2]].map(([a, w], n) => ({ a, w, n }));
+    return (x, y) => {
+      const open = (6 + Math.sin(G.step * 0.04) * 2.5) * k;
+      for (const p of P) {
+        const mid = p.a + p.w / 2, ox = Math.cos(mid) * open * (1 + (p.n % 2) * 0.5), oy = Math.sin(mid) * open * (1 + (p.n % 2) * 0.5), dx = x - cx - ox, dy = y - cy - oy, r = Math.hypot(dx, dy);
+        if (r > R) continue;
+        let a = Math.atan2(dy, dx); while (a < p.a) a += Math.PI * 2;
+        if (a > p.a + p.w) continue;
+        const edge = Math.min(a - p.a, p.a + p.w - a) * r;
+        if (r < R * 0.3 || edge < 1.4 * k) return r < R * 0.55 || edge < 0.7 * k ? mag[1] : mag[2];
+        if (r < R * 0.55) return mag[3];
+        return r > R - 1.5 * k ? crustL : dx + dy > R * 0.35 ? crustD : rnd(Math.floor(x / (3 * k)), Math.floor(y / (3 * k)) + 400) > 0.8 ? crustL : crust;
+      }
+      const r = Math.hypot(x - cx, y - cy);
+      if (r < R * 0.26) return r < R * 0.14 ? mag[0] : mag[1];
+      if (r < R * 0.5 && (x + y) % 2 === 0) return mag[2];
+      for (let n = 0; n < 14; n++) {
+        const a = rnd(n, 401) * Math.PI * 2 + G.step * 0.004 * (n % 2 ? 1 : -1), d = R * (1.25 + rnd(n, 402) * 1.3), px = cx + Math.cos(a) * d * 1.5, py = cy + Math.sin(a) * d * 0.8;
+        if (inDisc(x, y, px, py, (1 + rnd(n, 403) * 2.5) * k)) return x - px + (y - py) > 0 ? crustD : rock;
+      }
+      return null;
+    };
+  }],
+  telescopes: ['Radio telescopes', (G) => {
+    const k = G.GH / 90, dark = C('#0e0a24'), dark2 = C('#1c1440'), dish = C('#d8dcea'), dishD = C('#8a90aa'), red = C('#ff5a6a'), milky = [C('#3a3a8a'), C('#6a5ab8'), C('#c8a8e8')];
+    const D = [[0.22, 22], [0.55, 14], [0.8, 18]];
+    return (x, y) => {
+      const g = G.GH * 0.88 - ridge(x, 411, 36, true) * G.GH * 0.08;
+      if (y >= g) return dark;
+      for (const [fx, sz] of D) {
+        const bx = fx * G.GW, by = G.GH * 0.88 - ridge(bx, 411, 36, true) * G.GH * 0.08, s = sz * k, hx = bx, hy = by - s * 1.1, dx = x - hx, dy = y - hy;
+        // The bowl faces up and to the right.
+        const u = dx * 0.8 + dy * 0.6, v = -dx * 0.6 + dy * 0.8, w = s * 0.95, deep = s * 0.42 * (1 - (u / w) ** 2);
+        if (Math.abs(u) <= w && v >= 0 && v <= deep) return v < 1.2 * k ? dish : v > deep - 1.2 * k ? dishD : (Math.floor(u / (3 * k)) % 2 ? dish : dishD);
+        if (Math.abs(u) < 0.6 * k && v < 0 && v > -s * 0.62) return dishD;
+        if ((Math.abs(u - v * 0.9 - w * 0.55) < 0.6 * k || Math.abs(u + v * 0.9 + w * 0.55) < 0.6 * k) && v < 0 && v > -s * 0.6) return dishD;
+        if (inDisc(x, y, hx + 0.6 * s * 0.66, hy - 0.8 * s * 0.66, 1.4 * k)) return (G.step >> 3) % 2 ? red : dish;
+        if (y > hy + s * 0.2 && y < by + 2 && Math.abs(dx) <= 1.2 * k + (y - hy) * 0.14) return dishD;
+      }
+      if (y >= G.GH * 0.84 - ridge(x + 60, 412, 50, true) * G.GH * 0.12) return dark2;
+      // The Milky Way, slanting across the sky.
+      const band = (y - G.GH * 0.42 + (x - G.GW / 2) * 0.32) / (G.GH * 0.2), n = ridge(x + y * 0.5, 413, 14, true) * 0.5 + 0.5 - Math.abs(band);
+      if (n > 0.35 && BAYER[y & 3][x & 3] / 16 < (n - 0.35) * 1.6) return n > 0.8 && rnd(x, y) > 0.8 ? milky[2] : n > 0.62 ? milky[1] : milky[0];
+      return null;
+    };
+  }],
+  crescent: ['Crescent moon', (G) => {
+    const k = G.GH / 90, cx = G.GW * 0.5, cy = G.GH * 0.48, r = G.GH * 0.36, moon = C('#fff6d8'), moonD = C('#e0cfa0'), glow = C('#fff1c1'), star = C('#ffffff');
+    const craters = [[-0.72, -0.2, 0.1], [-0.6, 0.35, 0.13], [-0.82, 0.1, 0.06], [-0.45, -0.62, 0.08], [-0.4, 0.68, 0.07]];
+    return (x, y) => {
+      const sx = cx + r * 0.62, sy = cy - r * 0.1, d = Math.abs(x - sx) + Math.abs(y - sy), big = (G.step % 24) < 14 ? 7 : 5;
+      if ((x === Math.round(sx) || y === Math.round(sy)) && d < big * k) return star;
+      if (d < 2.2 * k) return star;
+      const inMoon = inDisc(x, y, cx, cy, r), cut = inDisc(x, y, cx + r * 0.42, cy - r * 0.08, r * 0.9);
+      if (inMoon && !cut) { for (const [ax, ay, ar] of craters) if (inDisc(x, y, cx + ax * r, cy + ay * r, ar * r)) return moonD; return moon; }
+      if (!inMoon && inDisc(x, y, cx, cy, r + 3 * k) && !inDisc(x, y, cx + r * 0.42, cy - r * 0.08, r * 0.98) && (x + y) % 2 === 0) return glow;
+      return null;
+    };
+  }],
+  hypergrid: ['Hyperspace', (G) => {
+    const cx = G.GW / 2, cy = G.GH / 2, cols = [C('#3ad8ff'), C('#ff4fd8'), C('#9a5aff')], dark = C('#05030a');
+    return (x, y) => {
+      const dx = Math.abs(x - cx) / (G.GW / 2), dy = Math.abs(y - cy) / (G.GH / 2), m = Math.max(dx, dy);
+      if (m < 0.05) return dark;
+      const z = Math.log(m) * 4.5 - G.step * 0.12, f = z - Math.floor(z), n = ((Math.floor(z) % 3) + 3) % 3;
+      if (f < 0.12 + m * 0.1) return cols[n];
+      // Lines running down the four walls.
+      const side = dx > dy ? (y - cy) / (Math.abs(x - cx) + 0.01) : (x - cx) / (Math.abs(y - cy) + 0.01), g = side * 3, gf = g - Math.floor(g);
+      return gf < 0.06 + (1 - m) * 0.1 && m > 0.12 ? mix(cols[2], BLACK, 0.35) : null;
+    };
+  }],
 
   // ---- Water ----
   beach: ['Beach', (G) => {
