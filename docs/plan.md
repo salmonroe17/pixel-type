@@ -102,6 +102,10 @@ A clip is separate choices stacked together, so every choice works with every ot
 | D67 | The Pixel Gif gallery has one Colours slider (2 to 64) with an Apply button that redraws every gallery GIF with that many colours, and a heart on each card that saves it to Saved GIFs as it looks there (or takes it out again). | 2027-01-01 |
 | D68 | Gallery and saved cards show the name with the heart (or bin) on the right of the same row, like Pixel Type's cards. | 2027-01-01 |
 | D69 | The 30 hand-picked GIFs are put into Saved GIFs once per browser. The gallery now shows what is trending on Giphy, 30 at a time with a More button; it needs the Giphy key and falls back to our own list of 84 without one. | 2027-01-01 |
+| D70 | The gallery page has a search bar: a search fills the gallery with Giphy results (More loads the next 30), and an empty search brings back trending. Without a key it searches our own list by name. | 2027-01-01 |
+| D71 | The tabs at the top right of Pixel Type and Pixel Gif are icon-only buttons; the name shows on hover. | 2027-01-01 |
+| D72 | Pixel Cinema, a third app behind a footer link: a first test shot in the style of pixel-art films, drawn in 2D layers with a lighting pass (time of day, sun position, glow, rim light, rays, cast and cloud shadows, haze, wind, grain, colour fringe, cinema bars, colour count), each on a slider. One shot only; no export yet. | 2027-01-01 |
+| D73 | The three app names at the top left share one build: 12-pixel capitals, an icon on the left, the raised arcade style, a gentle loop, and the same position in the bar. Pixel Type is turquoise Bubble with a keyboard, Pixel Gif pink Doodle with a play arrow, Pixel Cinema gold Quill with a clapperboard. Pixel Cinema has no top-right tabs while it holds a single shot. | 2027-01-01 |
 | D17 | Q15: presets and "export all" first, then icons to 100 | 2026-12-31 |
 
 ## The plan

@@ -1,6 +1,7 @@
 import { CAST, FACES, VIEWS, BODIES, HAIRS, OUTFITS, MOVES, MOVE_SECONDS, REACTIONS, SKINS, HAIR_COLOURS, CLOTH_COLOURS, drawBody, drawFace, pickReaction } from '/src/characters.js';
 import { shrinkGif, reduceGif, writeGif } from '/src/gif.js';
 import { GIPHY_HOME, GIPHY_MORE, giphySmall } from '/src/giphy.js';
+import { drawShot, CINE_W, CINE_H, CINE_FPS, CINE_DEFAULTS, CINE_MOODS } from '/src/cinema.js';
 import {
   DEFAULTS, FONT_LIST, FONTS, TREATMENT_LIST, TREATMENTS, PALETTE_LIST, PALETTES, IN_LIST, IN_ANIMS, LOOP_LIST, LOOP_ANIMS, ICON_LIST, ICONS,
   renderFrame, renderStill, clipInfo, normalize, textSize, isHex, PICTURE_LIST, iconArt, iconColour, versionId, ICON_COLOURS, BACKDROP_LIST, SKY_LIST, SKIES, SCENERY_LIST, SCENERIES, FX_LIST, MAX_FX, SCENE_INS,
@@ -438,14 +439,14 @@ loadPresets();
 
 let view = 'gallery', galleryFor = '';
 function showView(name) {
-  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif'].includes(name)) name = 'editor';
+  if (!['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema'].includes(name)) name = 'editor';
   view = name;
   const shown = name === 'saved' ? 'gallery' : name;   // Saved is the gallery showing only your favourites
   for (const v of document.querySelectorAll('.view')) v.hidden = v.dataset.view !== shown;
   for (const b of $('views').children) b.setAttribute('aria-current', String(b.dataset.go === name));
   // Pixel Gif is its own small app: its own name and tabs in the top bar.
-  $('views').hidden = name === 'gif'; $('gif-views').hidden = name !== 'gif'; brandShown = -1;
-  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : 'Pixel Type, open the gallery');
+  $('views').hidden = name === 'gif' || name === 'cinema'; $('gif-views').hidden = name !== 'gif'; brandShown = -1;
+  $('brand').setAttribute('aria-label', name === 'gif' ? 'Pixel Gif, open its gallery' : name === 'cinema' ? 'Pixel Cinema' : 'Pixel Type, open the gallery');
   localStorage.setItem('pixel-type-view', name);
   $('gallery-tools').hidden = $('hero').hidden = name === 'saved';
   $('mytext-bar').hidden = name === 'saved' || $('mytext-toggle').getAttribute('aria-expanded') !== 'true';
@@ -454,7 +455,7 @@ function showView(name) {
   if (name === 'editor') { dirty = true; restart(); }
 }
 for (const b of $('views').children) b.onclick = () => showView(b.dataset.go);
-$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else showView('gallery'); };
+$('brand').onclick = () => { if (view === 'gif') { gifTab = 'gallery'; showGifTab(); } else if (view !== 'cinema') showView('gallery'); };
 
 // ---------- playground: pixels that dodge the pointer ----------
 
@@ -1072,8 +1073,30 @@ new MutationObserver((changes) => {
 }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 // The name in the top bar, drawn by the engine itself.
-const BRAND = normalize({ text: 'PIXEL TYPE', font: 'bubble', treatment: 'arcade', palette: 'arcade', anim: { in: 'none', loop: 'wave', out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width: 150, height: 22, pixel: 1, scale: 1, bg: 'transparent' });
-const BRAND_GIF = { ...BRAND, text: 'PIXEL GIF' };
+// The three app names share one build: the same letter height (12 pixel caps), an icon on the
+// left, the same raised style and a gentle loop. Only the font, colours and icon differ.
+const brandLike = (text, font, palette, icon, loop) => normalize({ text, font, palette, icon, iconPos: 'left', treatment: 'arcade', anim: { in: 'none', loop, out: 'none' }, timing: { in: 0, hold: 10, out: 0 }, width: 220, height: 28, pixel: 1, scale: 1, bg: 'transparent' });
+const BRAND = brandLike('PIXEL TYPE', 'bubble', 'cyber', 'keyboard', 'wave');
+const BRAND_GIF = brandLike('PIXEL GIF', 'doodle', 'bubblegum', 'play', 'bob');
+const BRAND_CINE = brandLike('PIXEL CINEMA', 'quill', 'gold', 'clapper', 'wave');
+const brandNow = () => (view === 'gif' ? BRAND_GIF : view === 'cinema' ? BRAND_CINE : BRAND);
+// Each logo is cut to its own ink, measured while still, so all three start at the same left edge
+// and sit at the same height in the bar, with the same room above and below for the loop to move in.
+const BRAND_H = 24, brandCuts = new Map();
+function brandCut(b) {
+  if (brandCuts.has(b)) return brandCuts.get(b);
+  const d = renderFrame({ ...b, anim: { ...b.anim, loop: 'none' } }, 0);
+  let x0 = b.width, x1 = 0, y0 = b.height, y1 = 0;
+  for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (d[(y * b.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const cut = { x: x0, y: Math.round((y0 + y1 + 1) / 2 - BRAND_H / 2), w: x1 - x0 + 1 };
+  brandCuts.set(b, cut);
+  return cut;
+}
+function drawBrand(frame) {
+  const b = brandNow(), cut = brandCut(b), src = renderFrame(b, frame), out = new Uint8ClampedArray(cut.w * BRAND_H * 4);
+  for (let y = 0; y < BRAND_H; y++) { const sy = y + cut.y; if (sy < 0 || sy >= b.height) continue; out.set(src.subarray((sy * b.width + cut.x) * 4, (sy * b.width + cut.x + cut.w) * 4), y * cut.w * 4); }
+  draw($('brand-canvas'), out, cut.w, BRAND_H);
+}
 const brandFrames = clipInfo(BRAND).frames;
 let brandShown = -1;
 
@@ -1095,16 +1118,17 @@ showTab(localStorage.getItem('pixel-type-tab') || 'text');
 // and ?look=Tower%20defence opens that look in the editor.
 const asked = new URLSearchParams(location.search);
 const askedLook = LOOKS.find((l) => l.name.toLowerCase() === (asked.get('look') || '').toLowerCase());
-showView(['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
+showView(['gallery', 'editor', 'icons', 'illustrations', 'saved', 'gif', 'cinema'].includes(asked.get('view')) ? asked.get('view') : localStorage.getItem('pixel-type-view') || 'gallery');
 if (askedLook) openInEditor(lookItem(askedLook).spec, 'text');
 pixelateAll(document.body);
 
 function tick(now) {
   const bf = Math.floor((now / 1000) * BRAND.fps) % brandFrames;
-  if (bf !== brandShown) { draw($('brand-canvas'), renderFrame(view === 'gif' ? BRAND_GIF : BRAND, bf), 150, 22); brandShown = bf; }
+  if (bf !== brandShown) { drawBrand(bf); brandShown = bf; }
   if (view === 'icons' && detail && iconTab === 'play') iconPlay.step();
   if (view === 'illustrations') peopleStep(now);
   if (view === 'gif') gifStep(now);
+  if (view === 'cinema') cineStep(now);
   if (view === 'gallery') {
     // The hero's backdrop drifts slowly, and the middle cartridge plays its clip.
     const hb = Math.floor((now / 1000) * 8);
@@ -1386,7 +1410,14 @@ async function gifSeed() {
 }
 // The gallery shows what is trending on Giphy right now, 30 at a time. Without a Giphy key it
 // falls back to our own list of well-known ones.
-const gallery = { offset: 0, busy: false, local: false };
+const gallery = { offset: 0, busy: false, local: false, q: '', used: '' };
+// A new search (or an empty one, for trending) starts the gallery again from the top.
+function gifFind() {
+  if (gallery.busy) return;
+  gallery.q = $('gif-find').value.trim(); gallery.used = gallery.q; gallery.offset = 0;
+  gifCards = []; $('gif-grid').replaceChildren();
+  gifMore();
+}
 async function gifMore() {
   if (gallery.busy) return;
   gallery.busy = true; $('gif-grid-more').disabled = true;
@@ -1394,16 +1425,25 @@ async function gifMore() {
   const key = localStorage.getItem('pixel-type-giphy-key') || '';
   if (key && !gallery.local) {
     try {
-      const res = await fetch(`https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(key)}&limit=30&offset=${gallery.offset}&rating=pg-13`);
-      if (!res.ok) throw new Error('giphy');
-      const body = await res.json(), list = body.data || [];
+      // As in the search window, a phrase that finds nothing is tried again with its main words.
+      const words = gallery.q.split(/\s+/).filter(Boolean);
+      const tries = gallery.offset ? [gallery.used] : [...new Set([gallery.q, words.filter((x) => x.length > 3).join(' '), [...words].sort((a, b) => b.length - a.length)[0] || ''])].filter((t, i) => t || i === 0);
+      let body = null, list = [];
+      for (const term of tries) {
+        const res = await fetch(`https://api.giphy.com/v1/gifs/${term ? 'search' : 'trending'}?api_key=${encodeURIComponent(key)}&limit=30&offset=${gallery.offset}&rating=pg-13${term ? `&q=${encodeURIComponent(term)}` : ''}`);
+        if (!res.ok) throw new Error('giphy');
+        body = await res.json(); list = body.data || [];
+        gallery.used = term;
+        if (list.length) break;
+      }
       picks = list.filter((g) => /^[A-Za-z0-9]+$/.test(g.id || '')).map((g) => ({ id: g.id, name: (g.title || '').replace(/\s+GIF(\s+by\s+.*)?$/i, '').trim().slice(0, 28) || 'GIF' }));
       gallery.offset += list.length;
       more = list.length > 0 && gallery.offset < (body.pagination?.total_count ?? 0);
     } catch { gallery.local = true; gallery.offset = 0; }
   } else gallery.local = true;
   if (gallery.local) {
-    const all = [...GIPHY_HOME, ...GIPHY_MORE];
+    const find = gallery.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = [...GIPHY_HOME, ...GIPHY_MORE].filter((p) => find.every((x) => p.name.toLowerCase().includes(x)));
     picks = all.slice(gallery.offset, gallery.offset + 30);
     gallery.offset += picks.length;
     more = gallery.offset < all.length;
@@ -1413,6 +1453,7 @@ async function gifMore() {
   gifCards.push(...fresh);
   $('gif-grid').append(...fresh.map((c) => c.wrap));
   $('gif-grid-more').hidden = !more; $('gif-grid-more').disabled = false;
+  $('gif-grid-none').hidden = gifCards.length > 0;
   gallery.busy = false;
   gifHearts(); gifLoadNext();
 }
@@ -1523,6 +1564,8 @@ function buildGif() {
   };
   showGifTab();
   $('gif-grid-more').onclick = gifMore;
+  $('gif-find-go').onclick = gifFind;
+  $('gif-find').onkeydown = (e) => { if (e.key === 'Enter') gifFind(); };
   gifSeed().then(gifMore);
   $('gif-keep').onclick = gifKeep;
   $('gif-pick').onclick = () => $('gif-file').click();
@@ -1546,3 +1589,43 @@ function buildGif() {
 }
 buildGif();
 buildGiphy();
+
+// ---------- Pixel Cinema: one shot, with a slider on every light, shadow and effect ----------
+const CINE_KEY = 'pixel-type-cinema';
+const cine = { ...CINE_DEFAULTS, ...JSON.parse(localStorage.getItem(CINE_KEY) || '{}') };
+const CINE_ICONS = { golden: 'ph-sun-horizon', dawn: 'ph-cloud-sun', dusk: 'ph-cloud-moon', night: 'ph-moon-stars' };
+const CINE_GROUPS = [
+  ['Light', [['sun', 'Sun'], ['height', 'Height'], ['glow', 'Glow'], ['rim', 'Rim light'], ['rays', 'Rays']]],
+  ['Shadow', [['shadow', 'Shadows'], ['vignette', 'Corners']]],
+  ['Scene', [['haze', 'Haze'], ['clouds', 'Clouds'], ['wind', 'Wind'], ['flowers', 'Flowers'], ['foreground', 'Close up'], ['pollen', 'Pollen'], ['birds', 'Birds']]],
+  ['Camera', [['drift', 'Drift'], ['bars', 'Bars'], ['fringe', 'Fringe'], ['grain', 'Grain'], ['tones', 'Colours', 4, 32]]],
+];
+let cineFrame = -1;
+function cineStep(now) {
+  const f = Math.floor((now / 1000) * CINE_FPS);
+  if (f === cineFrame) return;
+  cineFrame = f;
+  draw($('cine-canvas'), drawShot(f / CINE_FPS, cine), CINE_W, CINE_H);
+}
+function buildCinema() {
+  const keep = () => { localStorage.setItem(CINE_KEY, JSON.stringify(cine)); };
+  const time = el('div', { className: 'seg', role: 'group' });
+  segmented(time, CINE_MOODS.map((m) => [m.id, m.name, CINE_ICONS[m.id]]), () => cine.mood, (v) => { cine.mood = v; keep(); for (const r of refreshers) r(); });
+  const groups = CINE_GROUPS.map(([title, sliders], n) => {
+    const rows = [el('div', { className: 'cine-h', textContent: title })];
+    if (!n) rows.push(el('div', { className: 'row' }, el('label', { textContent: 'Time' }), time));
+    for (const [key, label, min, max] of sliders) {
+      const whole = min != null, input = el('input', { type: 'range', id: `cine-${key}`, min: whole ? min : 0, max: whole ? max : 100, step: 1 }), out = el('output');
+      const show = () => { out.textContent = input.value; };
+      input.value = whole ? cine[key] : Math.round(cine[key] * 100); show();
+      input.oninput = () => { cine[key] = whole ? +input.value : +input.value / 100; show(); keep(); };
+      const lab = el('label', { textContent: label }); lab.htmlFor = input.id;
+      rows.push(el('div', { className: 'row' }, lab, input, out));
+    }
+    return el('div', { className: 'cine-group' }, ...rows);
+  });
+  $('cine-side').replaceChildren(...groups);
+  for (const r of refreshers) r();
+  $('foot-cine').onclick = () => showView('cinema');
+}
+buildCinema();

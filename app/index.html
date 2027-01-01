@@ -12,16 +12,16 @@
   <header class="top">
     <button id="brand" aria-label="Pixel Type, open the gallery"><canvas id="brand-canvas" width="150" height="22"></canvas></button>
     <nav class="views" id="views">
-      <button data-go="gallery"><i class="ph ph-squares-four"></i>Gallery</button>
-      <button data-go="editor"><i class="ph ph-sliders-horizontal"></i>Editor</button>
-      <button data-go="icons"><i class="ph ph-shapes"></i>Icons</button>
-      <button data-go="illustrations"><i class="ph ph-image"></i>Illustration</button>
-      <button data-go="saved"><i class="ph ph-heart"></i>Saved</button>
+      <button data-go="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
+      <button data-go="editor" aria-label="Editor" title="Editor"><i class="ph ph-sliders-horizontal"></i></button>
+      <button data-go="icons" aria-label="Icons" title="Icons"><i class="ph ph-shapes"></i></button>
+      <button data-go="illustrations" aria-label="Illustration" title="Illustration"><i class="ph ph-image"></i></button>
+      <button data-go="saved" aria-label="Saved" title="Saved"><i class="ph ph-heart"></i></button>
     </nav>
     <nav class="views" id="gif-views" hidden>
-      <button data-tab="gallery"><i class="ph ph-squares-four"></i>Gallery</button>
-      <button data-tab="convert"><i class="ph ph-magic-wand"></i>Convert a GIF</button>
-      <button data-tab="saved"><i class="ph ph-heart"></i>Saved GIFs</button>
+      <button data-tab="gallery" aria-label="Gallery" title="Gallery"><i class="ph ph-squares-four"></i></button>
+      <button data-tab="convert" aria-label="Convert a GIF" title="Convert a GIF"><i class="ph ph-magic-wand"></i></button>
+      <button data-tab="saved" aria-label="Saved GIFs" title="Saved GIFs"><i class="ph ph-heart"></i></button>
     </nav>
   </header>
 
@@ -298,8 +298,8 @@
   </div>
 
   <div class="view icons-view" data-view="gif" hidden>
-    <div class="gif-head"><div class="gif-all" id="gif-all"><label for="gif-all-colours">Colours</label><input type="range" id="gif-all-colours" min="2" max="64" step="1"><output id="gif-all-out"></output><button type="button" class="btn" id="gif-all-apply">Apply</button></div><span class="gif-by">Powered by GIPHY</span></div>
-    <div id="gif-gallery"><div class="gif-grid" id="gif-grid"></div><div class="gif-more-row"><button type="button" class="btn" id="gif-grid-more">More</button></div></div>
+    <div class="gif-head"><div class="gif-all" id="gif-all"><input type="text" id="gif-find" spellcheck="false" autocomplete="off" aria-label="Search GIFs"><button type="button" class="btn" id="gif-find-go" aria-label="Search"><i class="ph ph-magnifying-glass"></i></button><label for="gif-all-colours">Colours</label><input type="range" id="gif-all-colours" min="2" max="64" step="1"><output id="gif-all-out"></output><button type="button" class="btn" id="gif-all-apply">Apply</button></div><span class="gif-by">Powered by GIPHY</span></div>
+    <div id="gif-gallery"><div class="gif-grid" id="gif-grid"></div><div class="gif-none" id="gif-grid-none" hidden>Nothing found.</div><div class="gif-more-row"><button type="button" class="btn" id="gif-grid-more">More</button></div></div>
     <div id="gif-saved" hidden><div class="gif-grid" id="gif-saved-grid"></div><div class="gif-none" id="gif-saved-none" hidden>No saved GIFs yet.</div></div>
     <div class="people" id="gif-make" hidden>
       <div class="detail-stage gif-stage" id="gif-stage">
@@ -341,9 +341,17 @@
     </div>
   </div>
 
+  <div class="view icons-view" data-view="cinema" hidden>
+    <div class="cine" id="cine-make">
+      <div class="detail-stage cine-stage"><canvas id="cine-canvas" class="pix" width="480" height="200"></canvas></div>
+      <div class="detail-side cine-side" id="cine-side"></div>
+    </div>
+  </div>
+
   <footer class="foot">
     <button type="button" id="foot-type">Pixel Type</button>
     <button type="button" id="foot-gif">Pixel Gif</button>
+    <button type="button" id="foot-cine">Pixel Cinema</button>
     <a href="https://github.com/salmonroe17/pixel-type" target="_blank" rel="noopener"><i class="ph ph-github-logo"></i>GitHub</a>
   </footer>
 

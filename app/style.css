@@ -38,13 +38,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Top bar */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; background: var(--ink); border-bottom: 4px solid var(--line); }
 #brand { padding: 0; background: none; border: 0; line-height: 0; }
-#brand canvas { width: 300px; height: 44px; }
+#brand canvas { display: block; width: auto; height: 48px; image-rendering: pixelated; }
 .views { display: flex; gap: 10px; }
 .views button, .filters button {
   display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px;
   background: var(--raised); border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--line), 4px 4px 0 2px var(--ink); color: var(--text);
 }
-.views button i { font-size: 20px; }
+.views button i { font-size: 22px; }
+.views button { justify-content: center; width: 44px; padding: 0; }
 .views button:hover, .filters button:hover { background: var(--hover); transform: translate(-1px, -1px); }
 .views button:active, .filters button:active, .btn:active, .gcard:active { transform: translate(3px, 3px); box-shadow: 0 0 0 2px var(--line); }
 .views button:nth-child(1)[aria-current="true"] { background: var(--pink); color: var(--ink); }
@@ -67,7 +68,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gif-results img { width: 100%; height: auto; }
 .gif-end { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--dim); }
 .gif-end .gif-by { margin-left: auto; }
-#foot-gif, #foot-type { padding: 0; background: none; border: 0; color: inherit; }
+#foot-gif, #foot-type, #foot-cine { padding: 0; background: none; border: 0; color: inherit; }
 .gif-stage { position: relative; overflow: hidden; }
 .gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
 .gif-card { background: var(--panel); border: 4px solid var(--ink); box-shadow: 0 0 0 3px var(--line), 6px 6px 0 3px var(--ink); }
@@ -81,7 +82,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gif-none { padding: 40px 0; color: var(--dim); }
 .gif-head { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 40px; margin-bottom: 14px; color: var(--dim); }
 .gif-all { display: flex; align-items: center; gap: 12px; margin-right: auto; }
-.gif-all input { width: 220px; }
+.gif-all input[type="range"] { width: 180px; }
+.gif-all input[type="text"] { width: 260px; height: 36px; }
+.gif-all label { margin-left: 12px; }
+.gif-head { flex-wrap: wrap; }
 .gif-all output { min-width: 28px; color: var(--text); }
 .gif-all .btn { height: 36px; }
 #gif-make { height: calc(100vh - 276px); }
@@ -318,7 +322,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 16px; border-radius
 @media (max-width: 900px) {
   body { overflow: auto; display: block; }
   .top { flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
-  #brand canvas { width: 225px; height: 33px; }
+  #brand canvas { height: 36px; }
   .views button { padding: 0 10px; }
   .gallery-view, .icons-view { padding: 16px 12px 40px; overflow: visible; }
   .icon-pack { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px; }
@@ -373,3 +377,16 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 16px; border-radius
 #art-talk .row:first-child input { grid-column: 1; }
 .people-main .char-card { padding: 6px 4px; }
 @media (max-width: 700px) { .people { grid-template-columns: 1fr; height: auto; } .people .detail-stage { aspect-ratio: 16 / 9; height: auto; } }
+
+/* Pixel Cinema: the shot across the page on a black stage, its settings underneath */
+.cine { display: grid; gap: 20px; justify-items: center; }
+.cine-stage { aspect-ratio: 12 / 5; width: 100%; max-width: calc((100vh - 520px) * 2.4); min-width: min(100%, 720px); background: #000; }
+#cine-canvas { display: block; width: 100%; height: 100%; }
+.cine-side { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; width: 100%; align-items: start; }
+.cine-group { display: grid; gap: 4px; align-content: start; }
+.cine-h { margin-bottom: 6px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); color: var(--text); }
+.cine-side .row { grid-template-columns: 70px minmax(0, 1fr) 30px; min-height: 32px; margin-top: 0; }
+.cine-side .row output { min-width: 0; width: 30px; text-align: right; }
+@media (max-width: 900px) { .cine-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cine-side .row input[type="range"] { width: 100%; min-width: 0; }
+.cine-group { min-width: 0; }
